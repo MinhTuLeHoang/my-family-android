@@ -107,36 +107,27 @@ object BillPdfGenerator {
 
             var y = headerRect.bottom + 18f
 
-            // Payer pill + Tags row (if present)
             val cleanPayer = payerName?.trim()?.takeIf { it.isNotEmpty() }
+
+            // Tags row (if present)
             val displayTags = bill.labelIds.mapNotNull { labelNameMap[it] }
-            if (cleanPayer != null || displayTags.isNotEmpty()) {
+            if (displayTags.isNotEmpty()) {
                 var tx = MARGIN
-                val pillTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                val tagTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = COLOR_PRIMARY
                     textSize = 10f
                     typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 }
-                val pillBgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-
-                if (cleanPayer != null) {
-                    val payerLabel = ellipsize("Đã ứng trả: $cleanPayer", pillTextPaint, contentWidth - 20f)
-                    val pw = pillTextPaint.measureText(payerLabel) + 18f
-                    pillBgPaint.color = COLOR_OK_BG
-                    pillTextPaint.color = COLOR_OK_TEXT
-                    canvas.drawRoundRect(RectF(tx, y, tx + pw, y + 20f), 10f, 10f, pillBgPaint)
-                    canvas.drawText(payerLabel, tx + 9f, y + 13.5f, pillTextPaint)
-                    tx += pw + 6f
+                val tagBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFFFCEBF1.toInt()
                 }
-
-                pillBgPaint.color = 0xFFFCEBF1.toInt()
-                pillTextPaint.color = COLOR_PRIMARY
                 displayTags.forEach { tag ->
                     val label = "#$tag"
-                    val tw = pillTextPaint.measureText(label) + 18f
+                    val tw = tagTextPaint.measureText(label) + 18f
                     if (tx + tw > PAGE_W - MARGIN) return@forEach
                     val rect = RectF(tx, y, tx + tw, y + 20f)
-                    canvas.drawRoundRect(rect, 10f, 10f, pillBgPaint)
-                    canvas.drawText(label, tx + 9f, y + 13.5f, pillTextPaint)
+                    canvas.drawRoundRect(rect, 10f, 10f, tagBgPaint)
+                    canvas.drawText(label, tx + 9f, y + 13.5f, tagTextPaint)
                     tx += tw + 6f
                 }
                 y += 32f
@@ -189,19 +180,21 @@ object BillPdfGenerator {
 
             val thPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
-                textSize = 10.5f
+                textSize = 10f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
             val thRightPaint = Paint(thPaint).apply { textAlign = Paint.Align.RIGHT }
 
-            val colStt = MARGIN + 12f
-            val colName = MARGIN + 42f
-            val colRule = MARGIN + 220f
-            val colAmountRight = PAGE_W - MARGIN - 14f
+            val colStt = MARGIN + 10f
+            val colName = MARGIN + 32f
+            val colRule = MARGIN + 162f
+            val colPaidRight = PAGE_W - MARGIN - 106f
+            val colAmountRight = PAGE_W - MARGIN - 10f
 
             canvas.drawText("#", colStt, tableTop + 18f, thPaint)
             canvas.drawText("Thành viên", colName, tableTop + 18f, thPaint)
             canvas.drawText("Hình thức / Ghi chú", colRule, tableTop + 18f, thPaint)
+            canvas.drawText("Đã ứng trả", colPaidRight, tableTop + 18f, thRightPaint)
             canvas.drawText("Cần trả", colAmountRight, tableTop + 18f, thRightPaint)
 
             y = tableTop + 30f
@@ -214,18 +207,21 @@ object BillPdfGenerator {
             }
             val cellPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = COLOR_TEXT_PRIMARY
-                textSize = 11f
+                textSize = 10.5f
             }
             val cellMutedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = COLOR_TEXT_SECONDARY
-                textSize = 10f
+                textSize = 9.5f
             }
             val cellBoldRight = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = COLOR_TEXT_PRIMARY
-                textSize = 11.5f
+                textSize = 10.5f
                 textAlign = Paint.Align.RIGHT
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
+
+            val normalizedPayer = cleanPayer?.let { BillSplitCalculator.normalizeSearch(it) }
+            var payerMatchedInShares = false
 
             calc.shares.forEachIndexed { index, share ->
                 if (y + rowH > PAGE_H - 90f) {
@@ -245,7 +241,7 @@ object BillPdfGenerator {
                 canvas.drawLine(MARGIN, y + rowH, PAGE_W - MARGIN, y + rowH, borderPaint)
 
                 canvas.drawText("${index + 1}", colStt, y + 19f, cellMutedPaint)
-                canvas.drawText(ellipsize(share.member.name, cellPaint, 165f), colName, y + 19f, cellPaint)
+                canvas.drawText(ellipsize(share.member.name, cellPaint, 124f), colName, y + 19f, cellPaint)
                 val noteColor = when {
                     share.member.isSponsor -> COLOR_SPONSOR_TEXT
                     share.member.isFixed -> COLOR_SECONDARY
@@ -255,8 +251,26 @@ object BillPdfGenerator {
                 val displayNote = listOf(share.roleLabel, share.note)
                     .filter { it.isNotBlank() }
                     .joinToString(" • ")
-                canvas.drawText(ellipsize(displayNote, cellMutedPaint, 185f), colRule, y + 19f, cellMutedPaint)
+                canvas.drawText(ellipsize(displayNote, cellMutedPaint, 150f), colRule, y + 19f, cellMutedPaint)
                 cellMutedPaint.color = COLOR_TEXT_SECONDARY
+
+                val isPayer = !payerMatchedInShares && (
+                    (!bill.payerPersonId.isNullOrBlank() && share.member.personId == bill.payerPersonId) ||
+                        (normalizedPayer != null && BillSplitCalculator.normalizeSearch(share.member.name) == normalizedPayer)
+                    )
+                if (isPayer) {
+                    payerMatchedInShares = true
+                    cellBoldRight.color = COLOR_OK_TEXT
+                    canvas.drawText(
+                        BillSplitCalculator.formatCurrency(bill.totalAmount),
+                        colPaidRight,
+                        y + 19f,
+                        cellBoldRight
+                    )
+                } else {
+                    cellBoldRight.color = COLOR_TEXT_SECONDARY
+                    canvas.drawText("—", colPaidRight, y + 19f, cellBoldRight)
+                }
 
                 cellBoldRight.color = when {
                     share.member.isSponsor -> COLOR_SPONSOR_TEXT
@@ -273,21 +287,57 @@ object BillPdfGenerator {
                 y += rowH
             }
 
+            // If payer is not one of the split members, still show them in the table
+            if (cleanPayer != null && !payerMatchedInShares) {
+                if (y + rowH > PAGE_H - 90f) {
+                    drawFooter(canvas, pageNumber)
+                    doc.finishPage(page)
+                    pageNumber++
+                    pageInfo = PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageNumber).create()
+                    page = doc.startPage(pageInfo)
+                    canvas = page.canvas
+                    canvas.drawColor(Color.WHITE)
+                    y = 42f
+                }
+                if (calc.shares.size % 2 == 1) {
+                    canvas.drawRect(MARGIN, y, PAGE_W - MARGIN, y + rowH, rowBgPaint)
+                }
+                canvas.drawLine(MARGIN, y + rowH, PAGE_W - MARGIN, y + rowH, borderPaint)
+                canvas.drawText("${calc.shares.size + 1}", colStt, y + 19f, cellMutedPaint)
+                canvas.drawText(ellipsize(cleanPayer, cellPaint, 124f), colName, y + 19f, cellPaint)
+                cellMutedPaint.color = COLOR_OK_TEXT
+                canvas.drawText("Ứng trước", colRule, y + 19f, cellMutedPaint)
+                cellMutedPaint.color = COLOR_TEXT_SECONDARY
+                cellBoldRight.color = COLOR_OK_TEXT
+                canvas.drawText(BillSplitCalculator.formatCurrency(bill.totalAmount), colPaidRight, y + 19f, cellBoldRight)
+                cellBoldRight.color = COLOR_TEXT_SECONDARY
+                canvas.drawText("0đ", colAmountRight, y + 19f, cellBoldRight)
+                y += rowH
+            }
+
             // Total Verification Row
             val totalSum = calc.shares.sumOf { it.amountToPay }
+            val totalPaid = if (cleanPayer != null) bill.totalAmount else 0L
             val totalBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFCEBF1.toInt() }
             canvas.drawRoundRect(RectF(MARGIN, y + 6f, PAGE_W - MARGIN, y + 36f), 8f, 8f, totalBg)
             val totalLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = COLOR_TEXT_PRIMARY
-                textSize = 11.5f
+                textSize = 11f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
             val totalValuePaint = Paint(totalLabelPaint).apply {
-                color = COLOR_PRIMARY
                 textAlign = Paint.Align.RIGHT
-                textSize = 12.5f
+                textSize = 11f
             }
-            canvas.drawText("TỔNG CẦN THU", colName, y + 25f, totalLabelPaint)
+            canvas.drawText("TỔNG CỘNG", colName, y + 25f, totalLabelPaint)
+            totalValuePaint.color = if (totalPaid > 0L) COLOR_OK_TEXT else COLOR_TEXT_SECONDARY
+            canvas.drawText(
+                if (totalPaid > 0L) BillSplitCalculator.formatCurrency(totalPaid) else "—",
+                colPaidRight,
+                y + 25f,
+                totalValuePaint
+            )
+            totalValuePaint.color = COLOR_PRIMARY
             canvas.drawText(BillSplitCalculator.formatCurrency(totalSum), colAmountRight, y + 25f, totalValuePaint)
             y += 52f
 
