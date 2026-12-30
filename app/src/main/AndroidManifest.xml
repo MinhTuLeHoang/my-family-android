@@ -56,6 +56,10 @@
             android:name=".tcb.TcbSummaryActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".storage.StorageManagerActivity"
+            android:exported="false" />
+
         <service
             android:name=".tcb.TcbNotificationListenerService"
             android:exported="true"

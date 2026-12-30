@@ -43,6 +43,25 @@
         "chuyển khoản",
         "số dư"
       ]
+    },
+    {
+      // Quản lý dung lượng lưu trữ và dọn dẹp dữ liệu theo từng tính năng
+      "id": "storage_manager",
+      "title": "Quản lý bộ nhớ",
+      "subtitle": "Dung lượng & dọn dẹp dữ liệu",
+      "icon": "ic_settings",
+      "iconBgColor": "tile_sky_bg",
+      "iconTintColor": "tile_sky_fg",
+      "keywords": [
+        "bộ nhớ",
+        "dung lượng",
+        "dọn dẹp",
+        "xóa dữ liệu",
+        "bộ nhớ đệm",
+        "tệp tạm",
+        "storage",
+        "cache"
+      ]
     }
   ]
 }

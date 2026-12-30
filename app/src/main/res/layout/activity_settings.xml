@@ -166,9 +166,13 @@
 
             <!-- Storage Management Card -->
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardStorageSummary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
                 app:cardBackgroundColor="@color/surface_card"
                 app:cardCornerRadius="22dp"
                 app:cardElevation="0dp"
@@ -310,6 +314,16 @@
                             </LinearLayout>
                         </LinearLayout>
                     </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:gravity="end"
+                        android:text="Nhấn để xem chi tiết &amp; dọn dẹp theo tính năng ›"
+                        android:textColor="@color/brand_primary"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
