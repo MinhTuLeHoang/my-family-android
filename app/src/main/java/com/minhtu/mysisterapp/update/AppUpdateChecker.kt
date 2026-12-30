@@ -32,18 +32,18 @@ sealed class UpdateCheckResult {
  * `HEAD https://github.com/<owner>/<repo>/releases/latest` (with `instanceFollowRedirects = false`)
  * returns HTTP 302 with `Location: .../releases/tag/v<version>`.
  * We extract `<version>` from that header and build the deterministic APK download URL:
- * `https://github.com/<owner>/<repo>/releases/download/v<version>/my-sister-app-v<version>.apk`.
+ * `https://github.com/<owner>/<repo>/releases/download/v<version>/my-family-android-v<version>.apk`.
  */
 object AppUpdateChecker {
 
     private const val REPO_OWNER = "MinhTuLeHoang"
-    private const val REPO_NAME = "my-sister-app"
+    private const val REPO_NAME = "my-family-android"
     private const val LATEST_RELEASE_REDIRECT_URL =
         "https://github.com/$REPO_OWNER/$REPO_NAME/releases/latest"
     const val RELEASES_PAGE_URL =
         "https://github.com/$REPO_OWNER/$REPO_NAME/releases"
 
-    private const val USER_AGENT = "my-sister-app-android"
+    private const val USER_AGENT = "my-family-android"
 
     /**
      * Checks the latest release in a single lightweight `HEAD` request (no REST API, no rate limit).
@@ -211,7 +211,7 @@ object AppUpdateChecker {
         return raw.takeIf { it.isNotBlank() }
     }
 
-    internal fun buildApkFileName(version: String): String = "my-sister-app-v$version.apk"
+    internal fun buildApkFileName(version: String): String = "my-family-android-v$version.apk"
 
     internal fun buildApkDownloadUrl(tag: String, fileName: String): String =
         "https://github.com/$REPO_OWNER/$REPO_NAME/releases/download/$tag/$fileName"

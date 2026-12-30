@@ -84,7 +84,7 @@ jobs:
             exit 1
           fi
           VERSION="${{ steps.version.outputs.version }}"
-          APK_NAME="my-sister-app-v${VERSION}.apk"
+          APK_NAME="my-family-android-v${VERSION}.apk"
           RENAMED_APK="app/build/outputs/apk/${APK_NAME}"
           cp "$RAW_APK" "$RENAMED_APK"
 
