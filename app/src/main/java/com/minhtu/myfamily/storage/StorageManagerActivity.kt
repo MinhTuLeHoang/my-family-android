@@ -13,7 +13,6 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.minhtu.myfamily.R
 import com.minhtu.myfamily.theme.AppTheme
@@ -240,22 +239,8 @@ class StorageManagerActivity : AppCompatActivity() {
                     layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
                 }
                 badgeRow.addView(spacer)
-                badgeRow.addView(TextView(this).apply {
-                    text = "Xóa nhóm"
-                    textSize = 12f
-                    setTypeface(null, Typeface.BOLD)
-                    setTextColor(ContextCompat.getColor(this@StorageManagerActivity, R.color.status_error))
-                    val ph = DesignSystem.dp(this@StorageManagerActivity, 8f)
-                    val pv = DesignSystem.dp(this@StorageManagerActivity, 4f)
-                    setPadding(ph, pv, ph, pv)
-                    background = DesignSystem.roundedBox(
-                        context = this@StorageManagerActivity,
-                        fillColor = ContextCompat.getColor(this@StorageManagerActivity, R.color.tile_rose_bg),
-                        cornerRadiusDp = 8f
-                    )
-                    isClickable = true
-                    isFocusable = true
-                    setOnClickListener { confirmDeleteGroup(group) }
+                badgeRow.addView(createDeleteIconButton("Xóa nhóm ${group.name}") {
+                    confirmDeleteGroup(group)
                 })
             }
             body.addView(badgeRow)
@@ -301,29 +286,14 @@ class StorageManagerActivity : AppCompatActivity() {
                 itemRow.addView(textCol)
 
                 if (item.deletable && item.bytes > 0L) {
-                    val btnDelete = MaterialButton(this).apply {
-                        layoutParams = LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                            DesignSystem.dp(this@StorageManagerActivity, 32f)
-                        ).apply {
-                            marginStart = DesignSystem.dp(this@StorageManagerActivity, 8f)
+                    itemRow.addView(
+                        createDeleteIconButton("Xóa ${item.label}") {
+                            confirmDeleteItem(item)
+                        }.apply {
+                            (layoutParams as LinearLayout.LayoutParams).marginStart =
+                                DesignSystem.dp(this@StorageManagerActivity, 8f)
                         }
-                        minimumHeight = 0
-                        minHeight = 0
-                        minWidth = 0
-                        val ph = DesignSystem.dp(this@StorageManagerActivity, 12f)
-                        setPadding(ph, 0, ph, 0)
-                        text = "Xóa"
-                        textSize = 12f
-                        isAllCaps = false
-                        cornerRadius = DesignSystem.dp(this@StorageManagerActivity, 9f)
-                        backgroundTintList = ColorStateList.valueOf(
-                            ContextCompat.getColor(this@StorageManagerActivity, R.color.tile_rose_bg)
-                        )
-                        setTextColor(ContextCompat.getColor(this@StorageManagerActivity, R.color.status_error))
-                        setOnClickListener { confirmDeleteItem(item) }
-                    }
-                    itemRow.addView(btnDelete)
+                    )
                 } else if (!item.deletable) {
                     itemRow.addView(TextView(this).apply {
                         text = "Bảo vệ"
@@ -355,6 +325,27 @@ class StorageManagerActivity : AppCompatActivity() {
 
             card.addView(body)
             llFeatureGroupsContainer.addView(card)
+        }
+    }
+
+    private fun createDeleteIconButton(contentDesc: String, onClick: () -> Unit): ImageButton {
+        val size = DesignSystem.dp(this, 32f)
+        val pad = DesignSystem.dp(this, 7f)
+        return ImageButton(this).apply {
+            layoutParams = LinearLayout.LayoutParams(size, size)
+            setPadding(pad, pad, pad, pad)
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            setImageResource(R.drawable.ic_delete)
+            imageTintList = ColorStateList.valueOf(
+                ContextCompat.getColor(this@StorageManagerActivity, R.color.status_error)
+            )
+            background = DesignSystem.roundedBox(
+                context = this@StorageManagerActivity,
+                fillColor = ContextCompat.getColor(this@StorageManagerActivity, R.color.tile_rose_bg),
+                cornerRadiusDp = 9f
+            )
+            contentDescription = contentDesc
+            setOnClickListener { onClick() }
         }
     }
 
