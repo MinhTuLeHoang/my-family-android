@@ -8,6 +8,7 @@
     - `major` (`1.0.0` -> `2.0.0`) for breaking changes
   - `versionCode` incremented by `1` (`1` -> `2`) on every release so Android allows in-place upgrades.
 - On every push/merge to `master`, GitHub Actions (`.github/workflows/build-apk.yml`) reads `versionName` from `app/build.gradle.kts`, builds `my-family-android-v<versionName>.apk`, publishes a GitHub Release tagged `v<versionName>`, and prunes older releases to keep only the 3 latest versions.
+- **Auto-PR & Auto-merge for bug fixes / small features:** For bug fixes or small features, after verification succeeds, automatically bump the version (`versionName` & `versionCode`), push the branch, create a PR/MR targeting `master`, enable auto-merge, wait until merged, then checkout `master` and pull the latest updates (never push or merge directly into `master`).
 
 ## Release Update Checking
 - Keep `AppUpdateChecker` using the GitHub web redirect endpoint (`https://github.com/MinhTuLeHoang/my-family-android/releases/latest`) with `instanceFollowRedirects = false` rather than `api.github.com` to avoid the 60 req/hr unauthenticated rate limit.
