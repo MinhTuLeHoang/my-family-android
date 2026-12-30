@@ -3,4 +3,5 @@
     android:duration="280"
     android:fromYDelta="100%"
     android:interpolator="@android:anim/decelerate_interpolator"
-    android:toYDelta="0%" />
+    android:toYDelta="0%"
+    android:zAdjustment="top" />

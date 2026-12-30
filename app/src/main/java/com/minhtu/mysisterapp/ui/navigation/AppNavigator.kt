@@ -50,7 +50,7 @@ object AppNavigator {
             activity.overridePendingTransition(R.anim.slide_in_left, R.anim.slide_out_right)
         } else {
             @Suppress("DEPRECATION")
-            activity.overridePendingTransition(R.anim.hold_subtle, R.anim.slide_out_bottom)
+            activity.overridePendingTransition(R.anim.hold_reveal, R.anim.slide_out_bottom)
         }
     }
 
@@ -63,9 +63,8 @@ object AppNavigator {
             addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
         activity.startActivity(homeIntent)
-        activity.finish()
         @Suppress("DEPRECATION")
-        activity.overridePendingTransition(R.anim.hold_subtle, R.anim.slide_out_bottom)
+        activity.overridePendingTransition(R.anim.hold_reveal, R.anim.slide_out_bottom)
     }
 
     /**
