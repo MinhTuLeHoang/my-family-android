@@ -1,11 +1,14 @@
 package com.minhtu.myfamily.search
 
+import android.content.Context
+import org.json.JSONObject
+
 /**
- * Centralized configuration for Home fuzzy search normalization, scoring weights,
- * and typo tolerance thresholds. Adjust values here without touching engine logic.
+ * Schema for `app/src/main/assets/config/search_config.json`.
+ * Actual tuning values live in the JSON config file, not in source code.
  */
 data class SearchConfig(
-    // Whole-phrase match scores (higher = stronger ranking priority)
+    // Whole-phrase match scores
     val titleExactMatchScore: Double = 100.0,
     val titlePrefixMatchScore: Double = 85.0,
     val titleCompactedExactScore: Double = 80.0,
@@ -54,6 +57,63 @@ data class SearchConfig(
     val specialCharsPattern: String = "[^a-z0-9\\s]",
     val multiSpacePattern: String = "\\s+"
 )
+
+object SearchConfigLoader {
+    const val DEFAULT_ASSET_PATH = "config/search_config.json"
+
+    fun fromAssets(context: Context, assetPath: String = DEFAULT_ASSET_PATH): SearchConfig {
+        val json = context.assets.open(assetPath).bufferedReader(Charsets.UTF_8).use { it.readText() }
+        return fromJson(json)
+    }
+
+    fun fromJson(jsonString: String): SearchConfig {
+        val root = JSONObject(jsonString)
+        val weights = root.optJSONObject("weights") ?: JSONObject()
+        val thresholds = root.optJSONObject("thresholds") ?: JSONObject()
+        val normalization = root.optJSONObject("normalization") ?: JSONObject()
+        val d = SearchConfig()
+
+        return SearchConfig(
+            titleExactMatchScore = weights.optDouble("titleExactMatchScore", d.titleExactMatchScore),
+            titlePrefixMatchScore = weights.optDouble("titlePrefixMatchScore", d.titlePrefixMatchScore),
+            titleCompactedExactScore = weights.optDouble("titleCompactedExactScore", d.titleCompactedExactScore),
+            titlePhraseContainsScore = weights.optDouble("titlePhraseContainsScore", d.titlePhraseContainsScore),
+            titleAcronymMatchScore = weights.optDouble("titleAcronymMatchScore", d.titleAcronymMatchScore),
+            keywordExactMatchScore = weights.optDouble("keywordExactMatchScore", d.keywordExactMatchScore),
+            keywordCompactedExactScore = weights.optDouble("keywordCompactedExactScore", d.keywordCompactedExactScore),
+            keywordPrefixMatchScore = weights.optDouble("keywordPrefixMatchScore", d.keywordPrefixMatchScore),
+            keywordPhraseContainsScore = weights.optDouble("keywordPhraseContainsScore", d.keywordPhraseContainsScore),
+            subtitlePhraseContainsScore = weights.optDouble("subtitlePhraseContainsScore", d.subtitlePhraseContainsScore),
+            titleTokenExactScore = weights.optDouble("titleTokenExactScore", d.titleTokenExactScore),
+            titleTokenPrefixScore = weights.optDouble("titleTokenPrefixScore", d.titleTokenPrefixScore),
+            titleTokenContainsScore = weights.optDouble("titleTokenContainsScore", d.titleTokenContainsScore),
+            titleTokenFuzzyScore = weights.optDouble("titleTokenFuzzyScore", d.titleTokenFuzzyScore),
+            keywordTokenExactScore = weights.optDouble("keywordTokenExactScore", d.keywordTokenExactScore),
+            keywordTokenPrefixScore = weights.optDouble("keywordTokenPrefixScore", d.keywordTokenPrefixScore),
+            keywordTokenContainsScore = weights.optDouble("keywordTokenContainsScore", d.keywordTokenContainsScore),
+            keywordTokenFuzzyScore = weights.optDouble("keywordTokenFuzzyScore", d.keywordTokenFuzzyScore),
+            subtitleTokenExactScore = weights.optDouble("subtitleTokenExactScore", d.subtitleTokenExactScore),
+            subtitleTokenPrefixScore = weights.optDouble("subtitleTokenPrefixScore", d.subtitleTokenPrefixScore),
+            subtitleTokenContainsScore = weights.optDouble("subtitleTokenContainsScore", d.subtitleTokenContainsScore),
+            subtitleTokenFuzzyScore = weights.optDouble("subtitleTokenFuzzyScore", d.subtitleTokenFuzzyScore),
+            allTokensMatchedBonus = weights.optDouble("allTokensMatchedBonus", d.allTokensMatchedBonus),
+            allTokensInTitleBonus = weights.optDouble("allTokensInTitleBonus", d.allTokensInTitleBonus),
+            minTokenCoverageRatio = thresholds.optDouble("minTokenCoverageRatio", d.minTokenCoverageRatio),
+            minContainsTokenLength = thresholds.optInt("minContainsTokenLength", d.minContainsTokenLength),
+            minLengthForFuzzy = thresholds.optInt("minLengthForFuzzy", d.minLengthForFuzzy),
+            maxEditDistanceShort = thresholds.optInt("maxEditDistanceShort", d.maxEditDistanceShort),
+            shortTokenMaxLength = thresholds.optInt("shortTokenMaxLength", d.shortTokenMaxLength),
+            maxEditDistanceLong = thresholds.optInt("maxEditDistanceLong", d.maxEditDistanceLong),
+            minSimilarityRatio = thresholds.optDouble("minSimilarityRatio", d.minSimilarityRatio),
+            enableAcronymMatch = thresholds.optBoolean("enableAcronymMatch", d.enableAcronymMatch),
+            minAcronymLength = thresholds.optInt("minAcronymLength", d.minAcronymLength),
+            minScoreThreshold = thresholds.optDouble("minScoreThreshold", d.minScoreThreshold),
+            diacriticsPattern = normalization.optString("diacriticsPattern", d.diacriticsPattern),
+            specialCharsPattern = normalization.optString("specialCharsPattern", d.specialCharsPattern),
+            multiSpacePattern = normalization.optString("multiSpacePattern", d.multiSpacePattern)
+        )
+    }
+}
 
 object DefaultSearchConfig {
     val INSTANCE: SearchConfig = SearchConfig()

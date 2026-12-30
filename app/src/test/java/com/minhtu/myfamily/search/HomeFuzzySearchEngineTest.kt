@@ -1,8 +1,10 @@
 package com.minhtu.myfamily.search
 
+import com.minhtu.myfamily.model.FeatureCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * Unit tests for [HomeFuzzySearchEngine] using an independent mock catalog
@@ -403,5 +405,25 @@ class HomeFuzzySearchEngineTest {
         assertEquals(1, HomeFuzzySearchEngine.damerauLevenshteinDistance("lich", "lcih"))
         assertEquals(1, HomeFuzzySearchEngine.damerauLevenshteinDistance("nhac", "nhc"))
         assertEquals(2, HomeFuzzySearchEngine.damerauLevenshteinDistance("khoe", "koeh"))
+    }
+
+    // --- Real JSON config file validation tests ---
+
+    @Test
+    fun realSearchConfigJson_parsesCleanly() {
+        val file = File("src/main/assets/config/search_config.json")
+        assertTrue("Expected ${file.path} to exist", file.exists())
+        val parsed = SearchConfigLoader.fromJson(file.readText(Charsets.UTF_8))
+        assertEquals(DefaultSearchConfig.INSTANCE, parsed)
+    }
+
+    @Test
+    fun realFeaturesConfigJson_parsesCleanlyWithKeywords() {
+        val file = File("src/main/assets/config/features_config.json")
+        assertTrue("Expected ${file.path} to exist", file.exists())
+        val parsed = FeatureCatalog.parseJson(file.readText(Charsets.UTF_8))
+        assertTrue(parsed.isNotEmpty())
+        val billSplit = parsed.first { it.id == FeatureCatalog.ID_BILL_SPLIT }
+        assertTrue(billSplit.keywords.isNotEmpty())
     }
 }

@@ -1,0 +1,45 @@
+{
+  "weights": {
+    "titleExactMatchScore": 100.0,
+    "titlePrefixMatchScore": 85.0,
+    "titleCompactedExactScore": 80.0,
+    "titlePhraseContainsScore": 70.0,
+    "titleAcronymMatchScore": 55.0,
+    "keywordExactMatchScore": 62.0,
+    "keywordCompactedExactScore": 55.0,
+    "keywordPrefixMatchScore": 52.0,
+    "keywordPhraseContainsScore": 42.0,
+    "subtitlePhraseContainsScore": 52.0,
+    "titleTokenExactScore": 32.0,
+    "titleTokenPrefixScore": 24.0,
+    "titleTokenContainsScore": 14.0,
+    "titleTokenFuzzyScore": 12.0,
+    "keywordTokenExactScore": 20.0,
+    "keywordTokenPrefixScore": 14.0,
+    "keywordTokenContainsScore": 8.0,
+    "keywordTokenFuzzyScore": 7.0,
+    "subtitleTokenExactScore": 12.0,
+    "subtitleTokenPrefixScore": 8.0,
+    "subtitleTokenContainsScore": 5.0,
+    "subtitleTokenFuzzyScore": 4.0,
+    "allTokensMatchedBonus": 30.0,
+    "allTokensInTitleBonus": 25.0
+  },
+  "thresholds": {
+    "minTokenCoverageRatio": 0.5,
+    "minContainsTokenLength": 2,
+    "minLengthForFuzzy": 3,
+    "maxEditDistanceShort": 1,
+    "shortTokenMaxLength": 5,
+    "maxEditDistanceLong": 2,
+    "minSimilarityRatio": 0.55,
+    "enableAcronymMatch": true,
+    "minAcronymLength": 2,
+    "minScoreThreshold": 1.0
+  },
+  "normalization": {
+    "diacriticsPattern": "\\p{Mn}+",
+    "specialCharsPattern": "[^a-z0-9\\s]",
+    "multiSpacePattern": "\\s+"
+  }
+}
