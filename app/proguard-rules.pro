@@ -1,2 +1,2 @@
 # Keep BuildConfig version fields
--keep class com.minhtu.mysisterapp.BuildConfig { *; }
+-keep class com.minhtu.myfamily.BuildConfig { *; }
