@@ -4,15 +4,15 @@ plugins {
 }
 
 android {
-    namespace = "com.minhtu.mysisterapp"
+    namespace = "com.minhtu.myfamily"
     compileSdk = 34
 
     defaultConfig {
         applicationId = "com.minhtu.mysisterapp"
         minSdk = 26
         targetSdk = 34
-        versionCode = 22
-        versionName = "1.7.0"
+        versionCode = 23
+        versionName = "1.7.1"
 
         ndk {
             abiFilters += "arm64-v8a"
