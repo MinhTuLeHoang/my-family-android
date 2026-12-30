@@ -21,6 +21,28 @@
         "góp tiền",
         "chia bill"
       ]
+    },
+    {
+      // Tính năng đọc thông báo biến động số dư từ ứng dụng Techcombank
+      "id": "tcb_summary",
+      "title": "Tổng kết tiền TCB",
+      "subtitle": "Đọc thông báo Techcombank",
+      "icon": "ic_wallet",
+      "iconBgColor": "tile_mint_bg",
+      "iconTintColor": "tile_mint_fg",
+      "keywords": [
+        "tcb",
+        "techcombank",
+        "ngân hàng",
+        "tổng kết",
+        "biến động số dư",
+        "thông báo",
+        "tiền vào",
+        "tiền ra",
+        "sao kê",
+        "chuyển khoản",
+        "số dư"
+      ]
     }
   ]
 }

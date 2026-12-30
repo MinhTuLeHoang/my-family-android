@@ -33,6 +33,7 @@ data class RawFeatureConfig(
  */
 object FeatureCatalog {
     const val ID_BILL_SPLIT = "bill_split"
+    const val ID_TCB_SUMMARY = "tcb_summary"
     const val DEFAULT_ASSET_PATH = "config/menu_items_config.jsonc"
 
     fun load(context: Context, assetPath: String = DEFAULT_ASSET_PATH): List<FeatureItem> {
