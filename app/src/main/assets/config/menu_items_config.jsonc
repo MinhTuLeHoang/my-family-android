@@ -21,6 +21,47 @@
         "góp tiền",
         "chia bill"
       ]
+    },
+    {
+      // Tính năng đọc thông báo biến động số dư từ ứng dụng Techcombank
+      "id": "tcb_summary",
+      "title": "Tổng kết tiền TCB",
+      "subtitle": "Đọc thông báo Techcombank",
+      "icon": "ic_wallet",
+      "iconBgColor": "tile_mint_bg",
+      "iconTintColor": "tile_mint_fg",
+      "keywords": [
+        "tcb",
+        "techcombank",
+        "ngân hàng",
+        "tổng kết",
+        "biến động số dư",
+        "thông báo",
+        "tiền vào",
+        "tiền ra",
+        "sao kê",
+        "chuyển khoản",
+        "số dư"
+      ]
+    },
+    {
+      // Quản lý dung lượng lưu trữ và dọn dẹp dữ liệu theo từng tính năng
+      "id": "storage_manager",
+      "title": "Quản lý bộ nhớ",
+      "subtitle": "Dung lượng & dọn dẹp dữ liệu",
+      "icon": "ic_settings",
+      "iconBgColor": "tile_sky_bg",
+      "iconTintColor": "tile_sky_fg",
+      "keywords": [
+        "bộ nhớ",
+        "dung lượng",
+        "dọn dẹp",
+        "xóa dữ liệu",
+        "bộ nhớ đệm",
+        "tệp tạm",
+        "storage",
+        "cache"
+      ]
     }
   ]
 }

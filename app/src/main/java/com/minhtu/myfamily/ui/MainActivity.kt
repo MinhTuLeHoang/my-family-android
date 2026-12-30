@@ -19,6 +19,8 @@ import com.minhtu.myfamily.model.FeatureItem
 import com.minhtu.myfamily.search.HomeFuzzySearchEngine
 import com.minhtu.myfamily.search.SearchConfig
 import com.minhtu.myfamily.search.SearchConfigLoader
+import com.minhtu.myfamily.storage.StorageManagerActivity
+import com.minhtu.myfamily.tcb.TcbSummaryActivity
 import com.minhtu.myfamily.theme.AppTheme
 import com.minhtu.myfamily.theme.ThemeManager
 import com.minhtu.myfamily.update.AppUpdateChecker
@@ -121,6 +123,18 @@ class MainActivity : AppCompatActivity() {
                 com.minhtu.myfamily.ui.navigation.AppNavigator.openLayer(
                     this,
                     Intent(this, BillListActivity::class.java)
+                )
+            }
+            FeatureCatalog.ID_TCB_SUMMARY -> {
+                com.minhtu.myfamily.ui.navigation.AppNavigator.openLayer(
+                    this,
+                    Intent(this, TcbSummaryActivity::class.java)
+                )
+            }
+            FeatureCatalog.ID_STORAGE_MANAGER -> {
+                com.minhtu.myfamily.ui.navigation.AppNavigator.openLayer(
+                    this,
+                    Intent(this, StorageManagerActivity::class.java)
                 )
             }
         }

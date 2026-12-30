@@ -1,0 +1,161 @@
+package com.minhtu.myfamily.tcb
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import java.util.Calendar
+
+class TcbDbHelper(context: Context) :
+    SQLiteOpenHelper(context, DB_NAME, null, DB_VERSION) {
+
+    companion object {
+        private const val DB_NAME = "tcb_transactions.db"
+        private const val DB_VERSION = 1
+
+        private const val TABLE_TRANSACTIONS = "tcb_transactions"
+        private const val COL_ID = "id"
+        private const val COL_DIRECTION = "direction"
+        private const val COL_AMOUNT = "amount"
+        private const val COL_BALANCE_AFTER = "balance_after"
+        private const val COL_ACCOUNT_HINT = "account_hint"
+        private const val COL_CONTENT = "content"
+        private const val COL_RAW_TEXT = "raw_text"
+        private const val COL_OCCURRED_AT = "occurred_at_millis"
+        private const val COL_SOURCE_PACKAGE = "source_package"
+
+        @Volatile
+        private var instance: TcbDbHelper? = null
+
+        fun getInstance(context: Context): TcbDbHelper {
+            return instance ?: synchronized(this) {
+                instance ?: TcbDbHelper(context.applicationContext).also { instance = it }
+            }
+        }
+    }
+
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS $TABLE_TRANSACTIONS (
+                $COL_ID TEXT PRIMARY KEY,
+                $COL_DIRECTION TEXT NOT NULL,
+                $COL_AMOUNT INTEGER NOT NULL,
+                $COL_BALANCE_AFTER INTEGER,
+                $COL_ACCOUNT_HINT TEXT NOT NULL DEFAULT '',
+                $COL_CONTENT TEXT NOT NULL DEFAULT '',
+                $COL_RAW_TEXT TEXT NOT NULL DEFAULT '',
+                $COL_OCCURRED_AT INTEGER NOT NULL,
+                $COL_SOURCE_PACKAGE TEXT NOT NULL DEFAULT ''
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS idx_tcb_occurred_at ON $TABLE_TRANSACTIONS ($COL_OCCURRED_AT DESC)"
+        )
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+
+    /**
+     * Inserts the transaction if its dedup ID does not already exist.
+     * Returns true when a new row was inserted.
+     */
+    fun insertIfNew(tx: TcbTransaction): Boolean {
+        val values = ContentValues().apply {
+            put(COL_ID, tx.id)
+            put(COL_DIRECTION, tx.direction.name)
+            put(COL_AMOUNT, tx.amount)
+            if (tx.balanceAfter != null) put(COL_BALANCE_AFTER, tx.balanceAfter) else putNull(COL_BALANCE_AFTER)
+            put(COL_ACCOUNT_HINT, tx.accountHint)
+            put(COL_CONTENT, tx.content)
+            put(COL_RAW_TEXT, tx.rawText)
+            put(COL_OCCURRED_AT, tx.occurredAtMillis)
+            put(COL_SOURCE_PACKAGE, tx.sourcePackage)
+        }
+        val rowId = writableDatabase.insertWithOnConflict(
+            TABLE_TRANSACTIONS,
+            null,
+            values,
+            SQLiteDatabase.CONFLICT_IGNORE
+        )
+        return rowId != -1L
+    }
+
+    fun getByPeriod(period: TcbFilterPeriod): List<TcbTransaction> {
+        val minMillis = when (period) {
+            TcbFilterPeriod.TODAY -> startOfTodayMillis()
+            TcbFilterPeriod.THIS_MONTH -> startOfMonthMillis()
+            TcbFilterPeriod.ALL -> 0L
+        }
+        val results = mutableListOf<TcbTransaction>()
+        val selection = if (minMillis > 0L) "$COL_OCCURRED_AT >= ?" else null
+        val selectionArgs = if (minMillis > 0L) arrayOf(minMillis.toString()) else null
+        readableDatabase.query(
+            TABLE_TRANSACTIONS,
+            null,
+            selection,
+            selectionArgs,
+            null,
+            null,
+            "$COL_OCCURRED_AT DESC"
+        ).use { cursor ->
+            val idIdx = cursor.getColumnIndexOrThrow(COL_ID)
+            val dirIdx = cursor.getColumnIndexOrThrow(COL_DIRECTION)
+            val amountIdx = cursor.getColumnIndexOrThrow(COL_AMOUNT)
+            val balanceIdx = cursor.getColumnIndexOrThrow(COL_BALANCE_AFTER)
+            val accountIdx = cursor.getColumnIndexOrThrow(COL_ACCOUNT_HINT)
+            val contentIdx = cursor.getColumnIndexOrThrow(COL_CONTENT)
+            val rawIdx = cursor.getColumnIndexOrThrow(COL_RAW_TEXT)
+            val timeIdx = cursor.getColumnIndexOrThrow(COL_OCCURRED_AT)
+            val pkgIdx = cursor.getColumnIndexOrThrow(COL_SOURCE_PACKAGE)
+
+            while (cursor.moveToNext()) {
+                val direction = runCatching {
+                    TcbDirection.valueOf(cursor.getString(dirIdx))
+                }.getOrDefault(TcbDirection.OUT)
+                results.add(
+                    TcbTransaction(
+                        id = cursor.getString(idIdx),
+                        direction = direction,
+                        amount = cursor.getLong(amountIdx),
+                        balanceAfter = if (cursor.isNull(balanceIdx)) null else cursor.getLong(balanceIdx),
+                        accountHint = cursor.getString(accountIdx),
+                        content = cursor.getString(contentIdx),
+                        rawText = cursor.getString(rawIdx),
+                        occurredAtMillis = cursor.getLong(timeIdx),
+                        sourcePackage = cursor.getString(pkgIdx)
+                    )
+                )
+            }
+        }
+        return results
+    }
+
+    fun deleteById(id: String) {
+        writableDatabase.delete(TABLE_TRANSACTIONS, "$COL_ID = ?", arrayOf(id))
+    }
+
+    fun deleteAll() {
+        writableDatabase.delete(TABLE_TRANSACTIONS, null, null)
+    }
+
+    private fun startOfTodayMillis(): Long {
+        return Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+
+    private fun startOfMonthMillis(): Long {
+        return Calendar.getInstance().apply {
+            set(Calendar.DAY_OF_MONTH, 1)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+}

@@ -18,6 +18,7 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.minhtu.myfamily.BuildConfig
 import com.minhtu.myfamily.R
+import com.minhtu.myfamily.storage.StorageManagerActivity
 import com.minhtu.myfamily.storage.StoragePieChartView
 import com.minhtu.myfamily.storage.StorageStatsHelper
 import com.minhtu.myfamily.theme.AppTheme
@@ -82,6 +83,13 @@ class SettingsActivity : AppCompatActivity() {
 
         findViewById<ImageButton>(R.id.btnRefreshStorage).setOnClickListener {
             refreshStorageStats()
+        }
+
+        findViewById<View>(R.id.cardStorageSummary).setOnClickListener {
+            com.minhtu.myfamily.ui.navigation.AppNavigator.pushScreen(
+                this,
+                Intent(this, StorageManagerActivity::class.java)
+            )
         }
 
         btnCheckUpdate.setOnClickListener { checkForUpdates() }
