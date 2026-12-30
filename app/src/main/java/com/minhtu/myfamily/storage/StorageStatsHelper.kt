@@ -187,6 +187,10 @@ object StorageStatsHelper {
         )
 
         val groups = listOf(billGroup, tcbGroup, cacheGroup, systemGroup)
+            .map { group ->
+                group.copy(items = group.items.sortedByDescending { it.bytes })
+            }
+            .sortedByDescending { it.totalBytes }
         val totalBytes = groups.sumOf { it.totalBytes }
         val totalDeletable = groups.sumOf { it.deletableBytes }
         val totalProtected = groups.sumOf { it.protectedBytes }

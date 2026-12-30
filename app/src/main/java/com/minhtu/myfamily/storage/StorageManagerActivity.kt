@@ -131,7 +131,7 @@ class StorageManagerActivity : AppCompatActivity() {
 
     private fun renderLegend(report: DetailedStorageReport) {
         llLegendContainer.removeAllViews()
-        report.groups.forEach { group ->
+        report.groups.filter { it.totalBytes > 0L }.forEach { group ->
             val color = ContextCompat.getColor(this, group.colorRes)
             val pctText = StorageStatsHelper.formatPercent(group.totalBytes, report.totalBytes)
 
