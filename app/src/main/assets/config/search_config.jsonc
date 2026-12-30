@@ -1,5 +1,9 @@
+// Cấu hình thuật toán tìm kiếm gần đúng (fuzzy search) trên màn hình chính.
+// Điều chỉnh trọng số điểm, ngưỡng sai chính tả và quy tắc chuẩn hóa tiếng Việt tại đây.
 {
+  // Trọng số chấm điểm khi so khớp (số càng lớn thì độ ưu tiên xếp hạng càng cao)
   "weights": {
+    // Khớp nguyên cụm
     "titleExactMatchScore": 100.0,
     "titlePrefixMatchScore": 85.0,
     "titleCompactedExactScore": 80.0,
@@ -10,21 +14,31 @@
     "keywordPrefixMatchScore": 52.0,
     "keywordPhraseContainsScore": 42.0,
     "subtitlePhraseContainsScore": 52.0,
+
+    // Khớp theo từng từ (token) trên tiêu đề
     "titleTokenExactScore": 32.0,
     "titleTokenPrefixScore": 24.0,
     "titleTokenContainsScore": 14.0,
     "titleTokenFuzzyScore": 12.0,
+
+    // Khớp theo từng từ trên từ khóa phụ trợ (`keywords`)
     "keywordTokenExactScore": 20.0,
     "keywordTokenPrefixScore": 14.0,
     "keywordTokenContainsScore": 8.0,
     "keywordTokenFuzzyScore": 7.0,
+
+    // Khớp theo từng từ trên mô tả phụ (`subtitle`)
     "subtitleTokenExactScore": 12.0,
     "subtitleTokenPrefixScore": 8.0,
     "subtitleTokenContainsScore": 5.0,
     "subtitleTokenFuzzyScore": 4.0,
+
+    // Điểm thưởng khi tất cả các từ truy vấn đều khớp
     "allTokensMatchedBonus": 30.0,
     "allTokensInTitleBonus": 25.0
   },
+
+  // Ngưỡng lọc kết quả và dung sai gõ sai chính tả
   "thresholds": {
     "minTokenCoverageRatio": 0.5,
     "minContainsTokenLength": 2,
@@ -37,6 +51,8 @@
     "minAcronymLength": 2,
     "minScoreThreshold": 1.0
   },
+
+  // Biểu thức chính quy chuẩn hóa chuỗi trước khi so sánh (bỏ dấu, ký tự đặc biệt, gộp khoảng trắng)
   "normalization": {
     "diacriticsPattern": "\\p{Mn}+",
     "specialCharsPattern": "[^a-z0-9\\s]",
