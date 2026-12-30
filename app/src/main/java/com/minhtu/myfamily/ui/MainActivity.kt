@@ -8,6 +8,8 @@ import android.view.View
 import android.widget.EditText
 import android.widget.ImageButton
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -37,6 +39,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var allItems: List<FeatureItem>
     private lateinit var searchConfig: SearchConfig
     private var currentIsListMode: Boolean? = null
+    private var wasImeVisible: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         activeTheme = ThemeManager.applyStyle(this)
@@ -86,6 +89,17 @@ class MainActivity : AppCompatActivity() {
                 applyFilter(query)
             }
         })
+
+        // Clear search focus automatically when the keyboard is dismissed while input is empty
+        val rootView = findViewById<View>(android.R.id.content)
+        ViewCompat.setOnApplyWindowInsetsListener(rootView) { _, insets ->
+            val isImeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
+            if (wasImeVisible && !isImeVisible && etSearch.hasFocus() && etSearch.text.isNullOrBlank()) {
+                etSearch.clearFocus()
+            }
+            wasImeVisible = isImeVisible
+            insets
+        }
 
         // Default: 2-column square grid
         applyFilter("")
