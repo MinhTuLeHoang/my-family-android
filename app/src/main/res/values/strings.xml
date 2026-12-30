@@ -23,12 +23,4 @@
     <string name="settings_update_check_button">Kiểm tra cập nhật</string>
     <string name="settings_update_open_releases">Mở trang phát hành GitHub</string>
     <string name="settings_update_note">Kiểm tra trực tiếp qua chuyển hướng trang phát hành GitHub — nhanh và không bị giới hạn lượt gọi.</string>
-
-    <!-- Khung giao diện tính năng con -->
-    <string name="detail_badge_template">Khung mẫu</string>
-    <string name="detail_section_overview">Nội dung chính</string>
-    <string name="detail_section_quick_info">Thông tin nhanh</string>
-    <string name="detail_placeholder_line">Đây là khung giao diện dùng chung cho các tính năng con. Bạn có thể thay bằng màn hình riêng khi phát triển tính năng này.</string>
-    <string name="detail_primary_action">Bắt đầu thiết lập</string>
-    <string name="detail_action_feedback">Tính năng \"%1$s\" đang ở giai đoạn khung sườn.</string>
 </resources>
