@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.annotation.ColorRes
 import androidx.annotation.DrawableRes
 import com.minhtu.myfamily.R
+import com.minhtu.myfamily.config.JsoncUtils
 import org.json.JSONObject
 
 data class FeatureItem(
@@ -27,12 +28,12 @@ data class RawFeatureConfig(
 )
 
 /**
- * Loads the Home feature catalog and search keywords from
- * `app/src/main/assets/config/features_config.json`.
+ * Loads the Home menu catalog and search keywords from
+ * `app/src/main/assets/config/menu_items_config.jsonc`.
  */
 object FeatureCatalog {
     const val ID_BILL_SPLIT = "bill_split"
-    const val DEFAULT_ASSET_PATH = "config/features_config.json"
+    const val DEFAULT_ASSET_PATH = "config/menu_items_config.jsonc"
 
     fun load(context: Context, assetPath: String = DEFAULT_ASSET_PATH): List<FeatureItem> {
         val json = context.assets.open(assetPath).bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -58,7 +59,7 @@ object FeatureCatalog {
     }
 
     fun parseJson(jsonString: String): List<RawFeatureConfig> {
-        val root = JSONObject(jsonString)
+        val root = JSONObject(JsoncUtils.stripComments(jsonString))
         val arr = root.optJSONArray("features") ?: return emptyList()
         val result = ArrayList<RawFeatureConfig>(arr.length())
         for (i in 0 until arr.length()) {

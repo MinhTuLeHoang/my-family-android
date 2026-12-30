@@ -1,5 +1,6 @@
 package com.minhtu.myfamily.search
 
+import com.minhtu.myfamily.config.JsoncUtils
 import com.minhtu.myfamily.model.FeatureCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -407,19 +408,36 @@ class HomeFuzzySearchEngineTest {
         assertEquals(2, HomeFuzzySearchEngine.damerauLevenshteinDistance("khoe", "koeh"))
     }
 
-    // --- Real JSON config file validation tests ---
+    // --- Real JSONC config file validation tests ---
 
     @Test
-    fun realSearchConfigJson_parsesCleanly() {
-        val file = File("src/main/assets/config/search_config.json")
+    fun jsoncStripComments_removesCommentsAndPreservesStrings() {
+        val sample = """
+            // top comment
+            {
+              "url": "https://example.com//path", /* inline block */
+              "regex": "[^a-z0-9\\s]", // trailing comment
+              "star": "a /* not comment */ b"
+            }
+        """.trimIndent()
+        val stripped = JsoncUtils.stripComments(sample)
+        val obj = org.json.JSONObject(stripped)
+        assertEquals("https://example.com//path", obj.getString("url"))
+        assertEquals("[^a-z0-9\\s]", obj.getString("regex"))
+        assertEquals("a /* not comment */ b", obj.getString("star"))
+    }
+
+    @Test
+    fun realSearchConfigJsonc_parsesCleanly() {
+        val file = File("src/main/assets/config/search_config.jsonc")
         assertTrue("Expected ${file.path} to exist", file.exists())
         val parsed = SearchConfigLoader.fromJson(file.readText(Charsets.UTF_8))
         assertEquals(DefaultSearchConfig.INSTANCE, parsed)
     }
 
     @Test
-    fun realFeaturesConfigJson_parsesCleanlyWithKeywords() {
-        val file = File("src/main/assets/config/features_config.json")
+    fun realMenuItemsConfigJsonc_parsesCleanlyWithKeywords() {
+        val file = File("src/main/assets/config/menu_items_config.jsonc")
         assertTrue("Expected ${file.path} to exist", file.exists())
         val parsed = FeatureCatalog.parseJson(file.readText(Charsets.UTF_8))
         assertTrue(parsed.isNotEmpty())

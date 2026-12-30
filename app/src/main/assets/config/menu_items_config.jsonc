@@ -1,0 +1,26 @@
+// Cấu hình danh sách các mục menu trên màn hình chính (Trang chủ).
+// Mỗi mục tương ứng một thẻ tính năng; khi tìm kiếm sẽ quét theo `title`, `subtitle` và `keywords`.
+{
+  "features": [
+    {
+      // Định danh duy nhất, phải khớp với hằng số điều hướng trong code (ví dụ: FeatureCatalog.ID_BILL_SPLIT)
+      "id": "bill_split",
+      // Tiêu đề chính hiển thị trên thẻ và được ưu tiên cao nhất khi tìm kiếm
+      "title": "Chia tiền nhóm",
+      // Mô tả ngắn dưới tiêu đề
+      "subtitle": "Hóa đơn, hệ số & tài trợ",
+      // Tên tài nguyên drawable trong `res/drawable/`
+      "icon": "ic_wallet",
+      // Tên màu nền và màu biểu tượng trong `res/values/colors.xml`
+      "iconBgColor": "tile_rose_bg",
+      "iconTintColor": "tile_rose_fg",
+      // Danh sách từ khóa tìm kiếm phụ trợ (không hiển thị lên giao diện)
+      "keywords": [
+        "hóa đơn",
+        "tính tiền",
+        "góp tiền",
+        "chia bill"
+      ]
+    }
+  ]
+}

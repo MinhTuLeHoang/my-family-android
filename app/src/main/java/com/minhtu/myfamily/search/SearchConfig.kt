@@ -1,11 +1,12 @@
 package com.minhtu.myfamily.search
 
 import android.content.Context
+import com.minhtu.myfamily.config.JsoncUtils
 import org.json.JSONObject
 
 /**
- * Schema for `app/src/main/assets/config/search_config.json`.
- * Actual tuning values live in the JSON config file, not in source code.
+ * Schema for `app/src/main/assets/config/search_config.jsonc`.
+ * Actual tuning values live in the JSONC config file, not in source code.
  */
 data class SearchConfig(
     // Whole-phrase match scores
@@ -59,7 +60,7 @@ data class SearchConfig(
 )
 
 object SearchConfigLoader {
-    const val DEFAULT_ASSET_PATH = "config/search_config.json"
+    const val DEFAULT_ASSET_PATH = "config/search_config.jsonc"
 
     fun fromAssets(context: Context, assetPath: String = DEFAULT_ASSET_PATH): SearchConfig {
         val json = context.assets.open(assetPath).bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -67,7 +68,7 @@ object SearchConfigLoader {
     }
 
     fun fromJson(jsonString: String): SearchConfig {
-        val root = JSONObject(jsonString)
+        val root = JSONObject(JsoncUtils.stripComments(jsonString))
         val weights = root.optJSONObject("weights") ?: JSONObject()
         val thresholds = root.optJSONObject("thresholds") ?: JSONObject()
         val normalization = root.optJSONObject("normalization") ?: JSONObject()
