@@ -10,7 +10,8 @@ data class FeatureItem(
     val subtitle: String,
     @DrawableRes val iconRes: Int,
     @ColorRes val iconBgColorRes: Int,
-    @ColorRes val iconTintColorRes: Int
+    @ColorRes val iconTintColorRes: Int,
+    val keywords: List<String> = emptyList()
 )
 
 object FeatureCatalog {
@@ -23,47 +24,27 @@ object FeatureCatalog {
             subtitle = "Hóa đơn, hệ số & tài trợ",
             iconRes = R.drawable.ic_wallet,
             iconBgColorRes = R.color.tile_rose_bg,
-            iconTintColorRes = R.color.tile_rose_fg
-        ),
-        FeatureItem(
-            id = "notes",
-            title = "Ghi chú",
-            subtitle = "Lưu nhanh ý tưởng",
-            iconRes = R.drawable.ic_note,
-            iconBgColorRes = R.color.tile_lavender_bg,
-            iconTintColorRes = R.color.tile_lavender_fg
-        ),
-        FeatureItem(
-            id = "reminders",
-            title = "Lịch nhắc",
-            subtitle = "Việc cần làm",
-            iconRes = R.drawable.ic_calendar,
-            iconBgColorRes = R.color.tile_mint_bg,
-            iconTintColorRes = R.color.tile_mint_fg
-        ),
-        FeatureItem(
-            id = "memories",
-            title = "Kỷ niệm",
-            subtitle = "Kho ảnh đáng nhớ",
-            iconRes = R.drawable.ic_gallery,
-            iconBgColorRes = R.color.tile_peach_bg,
-            iconTintColorRes = R.color.tile_peach_fg
-        ),
-        FeatureItem(
-            id = "wellness",
-            title = "Sức khỏe",
-            subtitle = "Chăm sóc bản thân",
-            iconRes = R.drawable.ic_heart,
-            iconBgColorRes = R.color.tile_sky_bg,
-            iconTintColorRes = R.color.tile_sky_fg
-        ),
-        FeatureItem(
-            id = "contacts",
-            title = "Liên hệ",
-            subtitle = "Người thân yêu",
-            iconRes = R.drawable.ic_contacts,
-            iconBgColorRes = R.color.tile_amber_bg,
-            iconTintColorRes = R.color.tile_amber_fg
+            iconTintColorRes = R.color.tile_rose_fg,
+            keywords = listOf(
+                "chia tiền",
+                "hóa đơn",
+                "tính tiền",
+                "góp tiền",
+                "nhóm",
+                "ăn uống",
+                "nhậu",
+                "cà phê",
+                "trà sữa",
+                "du lịch",
+                "tài trợ",
+                "hệ số",
+                "cố định",
+                "công nợ",
+                "báo cáo",
+                "PDF",
+                "bill",
+                "split"
+            )
         )
     )
 }

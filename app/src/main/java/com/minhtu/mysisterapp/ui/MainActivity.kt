@@ -16,10 +16,10 @@ import com.minhtu.mysisterapp.bill.BillListActivity
 import com.minhtu.mysisterapp.bill.BillPdfGenerator
 import com.minhtu.mysisterapp.model.FeatureCatalog
 import com.minhtu.mysisterapp.model.FeatureItem
+import com.minhtu.mysisterapp.search.HomeFuzzySearchEngine
 import com.minhtu.mysisterapp.theme.AppTheme
 import com.minhtu.mysisterapp.theme.ThemeManager
 import com.minhtu.mysisterapp.update.AppUpdateChecker
-import java.text.Normalizer
 
 class MainActivity : AppCompatActivity() {
 
@@ -91,18 +91,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyFilter(rawQuery: String) {
-        val trimmed = rawQuery.trim()
-        val shouldUseListMode = etSearch.hasFocus() || trimmed.isNotEmpty()
-
-        val normalizedQuery = normalize(trimmed)
-        val filtered = if (normalizedQuery.isEmpty()) {
-            allItems
-        } else {
-            allItems.filter { item ->
-                normalize(item.title).contains(normalizedQuery) ||
-                    normalize(item.subtitle).contains(normalizedQuery)
-            }
-        }
+        val normalizedQuery = HomeFuzzySearchEngine.normalize(rawQuery)
+        val shouldUseListMode = etSearch.hasFocus() || normalizedQuery.isNotEmpty()
+        val filtered = HomeFuzzySearchEngine.searchFeatures(allItems, rawQuery)
 
         if (currentIsListMode != shouldUseListMode) {
             currentIsListMode = shouldUseListMode
@@ -119,27 +110,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openFeatureDetail(item: FeatureItem) {
-        if (item.id == FeatureCatalog.ID_BILL_SPLIT) {
-            com.minhtu.mysisterapp.ui.navigation.AppNavigator.openLayer(
-                this,
-                Intent(this, BillListActivity::class.java)
-            )
-            return
+        when (item.id) {
+            FeatureCatalog.ID_BILL_SPLIT -> {
+                com.minhtu.mysisterapp.ui.navigation.AppNavigator.openLayer(
+                    this,
+                    Intent(this, BillListActivity::class.java)
+                )
+            }
         }
-        val intent = Intent(this, FeatureDetailActivity::class.java).apply {
-            putExtra(FeatureDetailActivity.EXTRA_TITLE, item.title)
-            putExtra(FeatureDetailActivity.EXTRA_SUBTITLE, item.subtitle)
-            putExtra(FeatureDetailActivity.EXTRA_ICON_RES, item.iconRes)
-            putExtra(FeatureDetailActivity.EXTRA_ICON_BG_COLOR_RES, item.iconBgColorRes)
-            putExtra(FeatureDetailActivity.EXTRA_ICON_TINT_COLOR_RES, item.iconTintColorRes)
-        }
-        com.minhtu.mysisterapp.ui.navigation.AppNavigator.openLayer(this, intent)
-    }
-
-    private fun normalize(text: String): String {
-        val lowered = text.lowercase()
-        return Normalizer.normalize(lowered, Normalizer.Form.NFD)
-            .replace("\\p{Mn}+".toRegex(), "")
-            .replace("đ", "d")
     }
 }
