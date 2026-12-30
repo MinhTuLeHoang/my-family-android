@@ -11,13 +11,13 @@ import org.junit.Test
 class TcbNotificationParserTest {
 
     @Test
-    fun isTcbPackage_matchesTechcombankPackagesOnly() {
-        assertTrue(TcbNotificationParser.isTcbPackage("vn.com.techcombank.bb.app"))
-        assertTrue(TcbNotificationParser.isTcbPackage("com.techcombank.mobile"))
-        assertTrue(TcbNotificationParser.isTcbPackage("vn.custom.techcombank.test"))
-        assertFalse(TcbNotificationParser.isTcbPackage("com.VCB"))
-        assertFalse(TcbNotificationParser.isTcbPackage("com.android.systemui"))
-        assertFalse(TcbNotificationParser.isTcbPackage(null))
+    fun matchesTargetPackage_requiresExactUserSelectedPackage() {
+        assertTrue(TcbNotificationParser.matchesTargetPackage("vn.com.techcombank.bb.app", "vn.com.techcombank.bb.app"))
+        assertTrue(TcbNotificationParser.matchesTargetPackage("com.any.new.bank.app", "com.any.new.bank.app"))
+        assertFalse(TcbNotificationParser.matchesTargetPackage("vn.com.techcombank.bb.app", "com.other.app"))
+        assertFalse(TcbNotificationParser.matchesTargetPackage("vn.com.techcombank.bb.app", null))
+        assertFalse(TcbNotificationParser.matchesTargetPackage("vn.com.techcombank.bb.app", "   "))
+        assertFalse(TcbNotificationParser.matchesTargetPackage(null, "vn.com.techcombank.bb.app"))
     }
 
     @Test

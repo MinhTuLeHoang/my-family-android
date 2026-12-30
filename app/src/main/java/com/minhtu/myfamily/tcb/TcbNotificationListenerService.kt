@@ -30,7 +30,8 @@ class TcbNotificationListenerService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
         val pkg = sbn.packageName ?: return
-        if (!TcbNotificationParser.isTcbPackage(pkg)) return
+        val targetPkg = TcbPreferences.getSelectedPackage(applicationContext)
+        if (!TcbNotificationParser.matchesTargetPackage(pkg, targetPkg)) return
 
         val extras = sbn.notification?.extras ?: return
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()

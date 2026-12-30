@@ -12,11 +12,6 @@ import java.util.Locale
  */
 object TcbNotificationParser {
 
-    val KNOWN_TCB_PACKAGES: Set<String> = setOf(
-        "vn.com.techcombank.bb.app",
-        "com.techcombank.mobile"
-    )
-
     private val SIGNED_AMOUNT_REGEX = Regex(
         """([+-])\s*([\d.,]+)\s*(?:VND|VNĐ|đ|₫)?""",
         RegexOption.IGNORE_CASE
@@ -45,10 +40,9 @@ object TcbNotificationParser {
         "hoan tien len den"
     )
 
-    fun isTcbPackage(packageName: String?): Boolean {
-        if (packageName.isNullOrBlank()) return false
-        return packageName in KNOWN_TCB_PACKAGES ||
-            packageName.contains("techcombank", ignoreCase = true)
+    fun matchesTargetPackage(notificationPackage: String?, selectedPackage: String?): Boolean {
+        if (notificationPackage.isNullOrBlank() || selectedPackage.isNullOrBlank()) return false
+        return notificationPackage.trim() == selectedPackage.trim()
     }
 
     fun parse(
