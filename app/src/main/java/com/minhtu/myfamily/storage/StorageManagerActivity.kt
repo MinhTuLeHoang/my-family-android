@@ -29,8 +29,8 @@ class StorageManagerActivity : AppCompatActivity() {
     private lateinit var storageBarView: StorageBarView
     private lateinit var llLegendContainer: LinearLayout
     private lateinit var llFeatureGroupsContainer: LinearLayout
-    private lateinit var btnRefreshStorage: MaterialButton
-    private lateinit var btnClearAllDeletable: MaterialButton
+    private lateinit var btnRefreshStorage: ImageButton
+    private lateinit var btnClearAllDeletable: ImageButton
 
     override fun onCreate(savedInstanceState: Bundle?) {
         activeTheme = ThemeManager.applyStyle(this)
@@ -62,11 +62,22 @@ class StorageManagerActivity : AppCompatActivity() {
         btnClearAllDeletable = findViewById(R.id.btnClearAllDeletable)
 
         tvTotalUsage.setTextColor(activeTheme.primaryColor)
-        DesignSystem.styleOutlinedButton(btnRefreshStorage, activeTheme)
-        btnClearAllDeletable.backgroundTintList = ColorStateList.valueOf(
-            ContextCompat.getColor(this, R.color.tile_rose_bg)
+        btnRefreshStorage.background = DesignSystem.roundedBox(
+            context = this,
+            fillColor = activeTheme.surfaceSoftColor,
+            strokeColor = activeTheme.borderColor,
+            strokeWidthDp = 1f,
+            cornerRadiusDp = 10f
         )
-        btnClearAllDeletable.setTextColor(ContextCompat.getColor(this, R.color.status_error))
+        btnRefreshStorage.imageTintList = ColorStateList.valueOf(activeTheme.primaryColor)
+        btnClearAllDeletable.background = DesignSystem.roundedBox(
+            context = this,
+            fillColor = ContextCompat.getColor(this, R.color.tile_rose_bg),
+            cornerRadiusDp = 10f
+        )
+        btnClearAllDeletable.imageTintList = ColorStateList.valueOf(
+            ContextCompat.getColor(this, R.color.status_error)
+        )
     }
 
     private fun setupListeners() {
