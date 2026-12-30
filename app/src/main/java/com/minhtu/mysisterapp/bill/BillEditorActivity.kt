@@ -84,6 +84,7 @@ class BillEditorActivity : AppCompatActivity() {
     private val selectedLabelIds = linkedSetOf<String>()
     private val allAvailableLabels = mutableListOf<BillLabel>()
     private val savedPeople = mutableListOf<BillPerson>()
+    private var lastRenderedSavedPeopleIds: List<String>? = null
     private val imagePaths = mutableListOf<String>()
     private val newlyAddedImages = mutableSetOf<String>()
     private val originalImagePaths = mutableSetOf<String>()
@@ -724,6 +725,7 @@ class BillEditorActivity : AppCompatActivity() {
                     BillSplitCalculator.normalizeSearch(linkedName) == BillSplitCalculator.normalizeSearch(text.trim())
                 ) cur.personId else null
                 splitMembers[index] = cur.copy(name = text, personId = newPersonId)
+                rebuildSavedPeopleChips()
                 updateCalculationPreview()
             })
 
@@ -770,6 +772,7 @@ class BillEditorActivity : AppCompatActivity() {
                     return@setOnClickListener
                 }
                 splitMembers.removeAt(index)
+                rebuildSavedPeopleChips()
                 rebuildMembers()
                 updateCalculationPreview()
             }
@@ -941,14 +944,29 @@ class BillEditorActivity : AppCompatActivity() {
             ?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
     }
 
-    private fun rebuildSavedPeopleChips() {
+    private fun isPersonInSplitMembers(person: BillPerson): Boolean {
+        val normalizedPersonName = BillSplitCalculator.normalizeSearch(person.name)
+        return splitMembers.any {
+            it.personId == person.id ||
+                BillSplitCalculator.normalizeSearch(it.name) == normalizedPersonName
+        }
+    }
+
+    private fun rebuildSavedPeopleChips(force: Boolean = false) {
+        val availablePeople = savedPeople.filterNot { isPersonInSplitMembers(it) }
+        val availableIds = availablePeople.map { it.id }
+        if (!force && availableIds == lastRenderedSavedPeopleIds) {
+            return
+        }
+        lastRenderedSavedPeopleIds = availableIds
+
         chipGroupSavedPeople.removeAllViews()
-        if (savedPeople.isEmpty()) {
+        if (availablePeople.isEmpty()) {
             llSavedPeopleSection.visibility = View.GONE
             return
         }
         llSavedPeopleSection.visibility = View.VISIBLE
-        savedPeople.forEach { person ->
+        availablePeople.forEach { person ->
             val chip = DesignSystem.createTagChip(
                 context = this,
                 label = "+ ${person.name}",
@@ -957,19 +975,12 @@ class BillEditorActivity : AppCompatActivity() {
             ).apply {
                 isCheckable = false
                 setOnClickListener {
-                    val alreadyAdded = splitMembers.any {
-                        it.personId == person.id ||
-                            BillSplitCalculator.normalizeSearch(it.name) == BillSplitCalculator.normalizeSearch(person.name)
-                    }
-                    if (alreadyAdded) {
-                        Toast.makeText(
-                            this@BillEditorActivity,
-                            "\"${person.name}\" đã có trong danh sách chia tiền.",
-                            Toast.LENGTH_SHORT
-                        ).show()
+                    if (isPersonInSplitMembers(person)) {
+                        rebuildSavedPeopleChips()
                         return@setOnClickListener
                     }
                     splitMembers.add(BillMember(name = person.name, personId = person.id, weight = 1.0))
+                    rebuildSavedPeopleChips()
                     rebuildMembers()
                     updateCalculationPreview()
                 }
@@ -1129,7 +1140,7 @@ class BillEditorActivity : AppCompatActivity() {
         }
         savedPeople.clear()
         savedPeople.addAll(db.getAllPeople())
-        rebuildSavedPeopleChips()
+        rebuildSavedPeopleChips(force = true)
         updatePayerDisplay()
 
         isEditingExisting = true
