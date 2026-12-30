@@ -17,6 +17,8 @@ import com.minhtu.myfamily.bill.BillPdfGenerator
 import com.minhtu.myfamily.model.FeatureCatalog
 import com.minhtu.myfamily.model.FeatureItem
 import com.minhtu.myfamily.search.HomeFuzzySearchEngine
+import com.minhtu.myfamily.search.SearchConfig
+import com.minhtu.myfamily.search.SearchConfigLoader
 import com.minhtu.myfamily.theme.AppTheme
 import com.minhtu.myfamily.theme.ThemeManager
 import com.minhtu.myfamily.update.AppUpdateChecker
@@ -30,7 +32,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var adapter: FeatureAdapter
     private lateinit var activeTheme: AppTheme
 
-    private val allItems = FeatureCatalog.defaultItems
+    private lateinit var allItems: List<FeatureItem>
+    private lateinit var searchConfig: SearchConfig
     private var currentIsListMode: Boolean? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -38,6 +41,9 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         ThemeManager.applyWindowBackground(this, activeTheme)
+
+        allItems = FeatureCatalog.load(this)
+        searchConfig = SearchConfigLoader.fromAssets(this)
 
         // Clean up any leftover downloaded APK files or temp PDF reports
         Thread {
@@ -91,9 +97,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyFilter(rawQuery: String) {
-        val normalizedQuery = HomeFuzzySearchEngine.normalize(rawQuery)
+        val normalizedQuery = HomeFuzzySearchEngine.normalize(rawQuery, searchConfig)
         val shouldUseListMode = etSearch.hasFocus() || normalizedQuery.isNotEmpty()
-        val filtered = HomeFuzzySearchEngine.searchFeatures(allItems, rawQuery)
+        val filtered = HomeFuzzySearchEngine.searchFeatures(allItems, rawQuery, searchConfig)
 
         if (currentIsListMode != shouldUseListMode) {
             currentIsListMode = shouldUseListMode

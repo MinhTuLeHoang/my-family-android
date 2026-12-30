@@ -11,8 +11,8 @@ android {
         applicationId = "com.minhtu.mysisterapp"
         minSdk = 26
         targetSdk = 34
-        versionCode = 23
-        versionName = "1.7.1"
+        versionCode = 24
+        versionName = "1.7.2"
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -78,4 +78,5 @@ dependencies {
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
