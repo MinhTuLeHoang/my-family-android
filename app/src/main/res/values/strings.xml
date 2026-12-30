@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">My-Sister-App</string>
+    <string name="app_name">My Family</string>
     <string name="search_hint">Tìm kiếm tính năng…</string>
     <string name="empty_search_title">Không tìm thấy tính năng</string>
     <string name="empty_search_subtitle">Thử từ khóa khác nhé.</string>
     <string name="cd_settings">Cài đặt</string>
     <string name="cd_back">Quay lại</string>
     <string name="cd_clear_search">Xóa tìm kiếm</string>
-    <string name="cd_app_logo">Biểu tượng My-Sister-App</string>
+    <string name="cd_app_logo">Biểu tượng My Family</string>
 
     <!-- Cài đặt -->
     <string name="settings_title">Cài đặt</string>
-    <string name="settings_app_subtitle">Ứng dụng tiện ích dành riêng cho em gái</string>
+    <string name="settings_app_subtitle">Ứng dụng tiện ích dành cho cả gia đình</string>
     <string name="settings_version_format">Phiên bản v%1$s</string>
     <string name="settings_update_section_title">Cập nhật ứng dụng</string>
     <string name="settings_update_idle">Nhấn nút bên dưới để kiểm tra phiên bản mới nhất trên GitHub.</string>

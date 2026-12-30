@@ -132,7 +132,7 @@ class PdfPreviewActivity : AppCompatActivity() {
             type = "application/pdf"
             putExtra(Intent.EXTRA_STREAM, uri)
             putExtra(Intent.EXTRA_SUBJECT, "Báo cáo chia tiền: $billTitle")
-            putExtra(Intent.EXTRA_TEXT, "Gửi mọi người báo cáo chia tiền \"$billTitle\" từ My-Sister-App nhé!")
+            putExtra(Intent.EXTRA_TEXT, "Gửi mọi người báo cáo chia tiền \"$billTitle\" từ My Family nhé!")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         startActivity(Intent.createChooser(shareIntent, "Chia sẻ báo cáo PDF"))

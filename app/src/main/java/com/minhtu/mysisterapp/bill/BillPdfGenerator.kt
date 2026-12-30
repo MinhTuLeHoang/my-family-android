@@ -83,7 +83,7 @@ object BillPdfGenerator {
                 textSize = 11f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
-            canvas.drawText("MY-SISTER-APP  •  BÁO CÁO CHIA TIỀN NHÓM", headerRect.left + 20f, headerRect.top + 28f, brandPaint)
+            canvas.drawText("MY FAMILY  •  BÁO CÁO CHIA TIỀN NHÓM", headerRect.left + 20f, headerRect.top + 28f, brandPaint)
 
             val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
@@ -528,7 +528,7 @@ object BillPdfGenerator {
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
             canvas.drawText(
-                "MY-SISTER-APP  •  BÁO CÁO TỔNG HỢP CHIA TIỀN",
+                "MY FAMILY  •  BÁO CÁO TỔNG HỢP CHIA TIỀN",
                 headerRect.left + 20f,
                 headerRect.top + 28f,
                 brandPaint
@@ -1033,7 +1033,7 @@ object BillPdfGenerator {
             color = COLOR_TEXT_SECONDARY
             textSize = 9.5f
         }
-        canvas.drawText("Tạo bởi My-Sister-App • Báo cáo tự động", MARGIN, PAGE_H - 20f, footerPaint)
+        canvas.drawText("Tạo bởi My Family • Báo cáo tự động", MARGIN, PAGE_H - 20f, footerPaint)
 
         val pagePaint = Paint(footerPaint).apply { textAlign = Paint.Align.RIGHT }
         canvas.drawText("Trang $pageNumber", PAGE_W - MARGIN, PAGE_H - 20f, pagePaint)

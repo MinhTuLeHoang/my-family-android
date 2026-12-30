@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "MySisterApp"
+rootProject.name = "MyFamily"
 include(":app")
