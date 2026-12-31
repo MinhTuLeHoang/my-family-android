@@ -10,7 +10,8 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:contentDescription="Nền tiện ích lịch âm dương"
-        android:scaleType="fitXY" />
+        android:scaleType="fitXY"
+        android:src="@drawable/bg_widget_rounded" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -46,7 +47,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
                         android:contentDescription="Biểu tượng cuốn lịch"
-                        android:scaleType="fitXY" />
+                        android:scaleType="fitXY"
+                        android:src="@drawable/bg_widget_badge" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
