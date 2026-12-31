@@ -128,22 +128,113 @@
             </FrameLayout>
         </LinearLayout>
 
-        <!-- Mini Monthly Calendar Bitmap -->
-        <ImageView
-            android:id="@+id/ivWidgetMiniCalendar"
+        <!-- Native Weekday Header (aligned 1:1 with touch grid & bitmap below) -->
+        <LinearLayout
+            android:id="@+id/llWidgetWeekdays"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:adjustViewBounds="true"
-            android:contentDescription="Lưới lịch âm dương tháng hiện tại"
-            android:scaleType="fitCenter" />
+            android:orientation="horizontal"
+            android:weightSum="7">
 
-        <!-- Subtle Legend Bar matching proposal -->
+            <TextView
+                android:id="@+id/tvWd0"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="T2"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvWd1"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="T3"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvWd2"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="T4"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvWd3"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="T5"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvWd4"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="T6"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvWd5"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="T7"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvWd6"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="CN"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Mini Monthly Calendar Bitmap + Interactive 7-col Touch Overlay -->
+        <FrameLayout
+            android:id="@+id/flWidgetCalendarFrame"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp">
+
+            <ImageView
+                android:id="@+id/ivWidgetMiniCalendar"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="Lưới lịch âm dương tháng hiện tại"
+                android:scaleType="fitXY" />
+
+            <LinearLayout
+                android:id="@+id/llCalendarTouchGrid"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </FrameLayout>
+
+        <!-- Subtle Legend Bar + Selected Day Readout matching proposal -->
         <LinearLayout
             android:id="@+id/llWidgetLegend"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="6dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="4dp"
@@ -174,11 +265,20 @@
 
             <TextView
                 android:id="@+id/tvLegendSolar"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="5dp"
+                android:layout_weight="1"
                 android:text="Dương lịch"
                 android:textSize="10.5sp" />
+
+            <TextView
+                android:id="@+id/tvWidgetSelectedHint"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="31/12 • 23/11 ÂL"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
         <ImageView

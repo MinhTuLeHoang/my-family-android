@@ -40,6 +40,9 @@ object CalendarWidgetPrefs {
     private const val KEY_THEME_PREFIX = "theme_mode_"
     private const val KEY_OPACITY_PREFIX = "bg_opacity_"
     private const val KEY_MARKER_PREFIX = "marker_style_"
+    private const val KEY_SEL_DAY_PREFIX = "sel_day_"
+    private const val KEY_SEL_MONTH_PREFIX = "sel_month_"
+    private const val KEY_SEL_YEAR_PREFIX = "sel_year_"
 
     fun getSettings(context: Context, appWidgetId: Int): CalendarWidgetSettings {
         val prefs = context.applicationContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -62,12 +65,44 @@ object CalendarWidgetPrefs {
             .apply()
     }
 
+    fun getSelectedDate(
+        context: Context,
+        appWidgetId: Int,
+        fallback: com.minhtu.myfamily.calendar.SolarDate
+    ): com.minhtu.myfamily.calendar.SolarDate {
+        val prefs = context.applicationContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        val day = prefs.getInt(KEY_SEL_DAY_PREFIX + appWidgetId, 0)
+        val month = prefs.getInt(KEY_SEL_MONTH_PREFIX + appWidgetId, 0)
+        val year = prefs.getInt(KEY_SEL_YEAR_PREFIX + appWidgetId, 0)
+        return if (day in 1..31 && month in 1..12 && year > 1900) {
+            com.minhtu.myfamily.calendar.SolarDate(day, month, year)
+        } else {
+            fallback
+        }
+    }
+
+    fun saveSelectedDate(
+        context: Context,
+        appWidgetId: Int,
+        date: com.minhtu.myfamily.calendar.SolarDate
+    ) {
+        context.applicationContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_SEL_DAY_PREFIX + appWidgetId, date.day)
+            .putInt(KEY_SEL_MONTH_PREFIX + appWidgetId, date.month)
+            .putInt(KEY_SEL_YEAR_PREFIX + appWidgetId, date.year)
+            .apply()
+    }
+
     fun deleteSettings(context: Context, appWidgetId: Int) {
         context.applicationContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             .edit()
             .remove(KEY_THEME_PREFIX + appWidgetId)
             .remove(KEY_OPACITY_PREFIX + appWidgetId)
             .remove(KEY_MARKER_PREFIX + appWidgetId)
+            .remove(KEY_SEL_DAY_PREFIX + appWidgetId)
+            .remove(KEY_SEL_MONTH_PREFIX + appWidgetId)
+            .remove(KEY_SEL_YEAR_PREFIX + appWidgetId)
             .apply()
     }
 }

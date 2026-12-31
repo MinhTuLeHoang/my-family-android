@@ -221,11 +221,26 @@ class CalendarWidgetConfigActivity : AppCompatActivity() {
         }
         preview.findViewById<android.widget.ImageView>(R.id.btnWidgetAdd).setColorFilter(palette.primaryColor)
 
-        // Mini calendar + legend
+        // Native weekday header + Mini calendar + legend
+        val weekdayIds = intArrayOf(
+            R.id.tvWd0, R.id.tvWd1, R.id.tvWd2, R.id.tvWd3, R.id.tvWd4, R.id.tvWd5, R.id.tvWd6
+        )
+        for (col in 0 until 7) {
+            preview.findViewById<TextView>(weekdayIds[col]).setTextColor(
+                if (col == 6) palette.sundayColor else palette.textSecondary
+            )
+        }
+        val selectedDate = CalendarWidgetPrefs.getSelectedDate(this, appWidgetId, fallback = today)
+        val lunarSelected = com.minhtu.myfamily.calendar.VietnameseLunarCalendar.solarToLunar(
+            selectedDate.day,
+            selectedDate.month,
+            selectedDate.year
+        )
         preview.findViewById<android.widget.ImageView>(R.id.ivWidgetMiniCalendar).setImageBitmap(
             CalendarWidgetRenderer.renderMiniCalendarBitmap(
                 context = this,
                 today = today,
+                selectedDate = selectedDate,
                 allEvents = allEvents,
                 palette = palette,
                 markerStyle = previewSettings.markerStyle,
@@ -238,6 +253,10 @@ class CalendarWidgetConfigActivity : AppCompatActivity() {
             .setColorFilter(androidx.core.graphics.ColorUtils.setAlphaComponent(palette.primaryColor, 255))
         preview.findViewById<TextView>(R.id.tvLegendLunar).setTextColor(palette.textSecondary)
         preview.findViewById<TextView>(R.id.tvLegendSolar).setTextColor(palette.textSecondary)
+        preview.findViewById<TextView>(R.id.tvWidgetSelectedHint).apply {
+            text = "%02d/%02d • %02d/%02d ÂL".format(selectedDate.day, selectedDate.month, lunarSelected.day, lunarSelected.month)
+            setTextColor(palette.primaryColor)
+        }
         preview.findViewById<android.widget.ImageView>(R.id.ivWidgetDivider).setBackgroundColor(palette.borderColor)
 
         // Events preview (real events or empty state)
