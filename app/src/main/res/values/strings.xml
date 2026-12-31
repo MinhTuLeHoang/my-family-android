@@ -23,4 +23,7 @@
     <string name="settings_update_check_button">Kiểm tra cập nhật</string>
     <string name="settings_update_open_releases">Mở trang phát hành GitHub</string>
     <string name="settings_update_note">Kiểm tra trực tiếp qua chuyển hướng trang phát hành GitHub — nhanh và không bị giới hạn lượt gọi.</string>
+
+    <!-- Tiện ích lịch âm dương -->
+    <string name="widget_calendar_description">Xem nhanh cuốn lịch tháng kèm ngày âm và các sự kiện hôm nay, sắp tới.</string>
 </resources>

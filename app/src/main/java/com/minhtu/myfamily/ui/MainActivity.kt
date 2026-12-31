@@ -16,6 +16,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.minhtu.myfamily.R
 import com.minhtu.myfamily.bill.BillListActivity
 import com.minhtu.myfamily.bill.BillPdfGenerator
+import com.minhtu.myfamily.calendar.CalendarActivity
 import com.minhtu.myfamily.model.FeatureCatalog
 import com.minhtu.myfamily.model.FeatureItem
 import com.minhtu.myfamily.search.HomeFuzzySearchEngine
@@ -149,6 +150,12 @@ class MainActivity : AppCompatActivity() {
                 com.minhtu.myfamily.ui.navigation.AppNavigator.openLayer(
                     this,
                     Intent(this, StorageManagerActivity::class.java)
+                )
+            }
+            FeatureCatalog.ID_CALENDAR -> {
+                com.minhtu.myfamily.ui.navigation.AppNavigator.openLayer(
+                    this,
+                    Intent(this, CalendarActivity::class.java)
                 )
             }
         }

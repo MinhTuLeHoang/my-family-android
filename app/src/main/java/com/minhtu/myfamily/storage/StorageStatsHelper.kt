@@ -5,6 +5,8 @@ import androidx.annotation.ColorRes
 import com.minhtu.myfamily.R
 import com.minhtu.myfamily.bill.BillDbHelper
 import com.minhtu.myfamily.bill.BillImageStorage
+import com.minhtu.myfamily.calendar.CalendarEventDbHelper
+import com.minhtu.myfamily.calendar.EventReminderScheduler
 import com.minhtu.myfamily.tcb.TcbDbHelper
 import java.io.File
 import java.util.Locale
@@ -53,6 +55,7 @@ object StorageStatsHelper {
 
     const val GROUP_BILL = "feature_bill"
     const val GROUP_TCB = "feature_tcb"
+    const val GROUP_CALENDAR = "feature_calendar"
     const val GROUP_CACHE = "feature_cache"
     const val GROUP_SYSTEM = "feature_system"
 
@@ -60,6 +63,7 @@ object StorageStatsHelper {
     const val ITEM_BILL_DB = "bill_db"
     const val ITEM_TCB_DB = "tcb_db"
     const val ITEM_TCB_PREFS = "tcb_prefs"
+    const val ITEM_CALENDAR_DB = "calendar_db"
     const val ITEM_CACHE_FILES = "cache_files"
     const val ITEM_SYSTEM_PREFS = "system_prefs"
 
@@ -142,7 +146,24 @@ object StorageStatsHelper {
             )
         )
 
-        // 3. Bộ nhớ đệm & tệp tạm
+        // 3. Lịch âm dương
+        val calendarDbBytes = dbFilesSize(dbDir, CalendarEventDbHelper.DB_NAME)
+        val calendarGroup = FeatureStorageGroup(
+            id = GROUP_CALENDAR,
+            name = "Lịch âm dương",
+            colorRes = R.color.tile_amber_fg,
+            items = listOf(
+                StorageItemEntry(
+                    id = ITEM_CALENDAR_DB,
+                    label = "Sự kiện & nhắc nhở lịch",
+                    detail = "Dữ liệu ngày giỗ, sinh nhật và lịch nhắc",
+                    bytes = calendarDbBytes,
+                    deletable = true
+                )
+            )
+        )
+
+        // 4. Bộ nhớ đệm & tệp tạm
         val cacheBytes = folderSize(context.cacheDir) +
             (context.externalCacheDir?.let { folderSize(it) } ?: 0L)
         val otherFilesBytes = context.filesDir.listFiles()
@@ -165,7 +186,7 @@ object StorageStatsHelper {
             )
         )
 
-        // 4. Thiết lập hệ thống (được bảo vệ)
+        // 5. Thiết lập hệ thống (được bảo vệ)
         val systemPrefsBytes = prefsDir.listFiles()
             ?.filter { it.name != "tcb_prefs.xml" }
             ?.sumOf { it.length() }
@@ -186,7 +207,7 @@ object StorageStatsHelper {
             )
         )
 
-        val groups = listOf(billGroup, tcbGroup, cacheGroup, systemGroup)
+        val groups = listOf(billGroup, tcbGroup, calendarGroup, cacheGroup, systemGroup)
             .map { group ->
                 group.copy(items = group.items.sortedByDescending { it.bytes })
             }
@@ -237,6 +258,14 @@ object StorageStatsHelper {
                         .edit()
                         .clear()
                         .commit()
+                }
+                ITEM_CALENDAR_DB -> {
+                    EventReminderScheduler.cancelAll(context)
+                    val calendarHelper = CalendarEventDbHelper.getInstance(context)
+                    calendarHelper.deleteAll()
+                    runCatching { calendarHelper.writableDatabase.execSQL("VACUUM") }
+                    com.minhtu.myfamily.calendar.widget.CalendarWidgetProvider.refreshAll(context)
+                    true
                 }
                 ITEM_CACHE_FILES -> {
                     deleteChildren(context.cacheDir)
