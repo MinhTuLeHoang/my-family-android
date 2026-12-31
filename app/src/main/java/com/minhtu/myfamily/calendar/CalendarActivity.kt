@@ -31,7 +31,7 @@ class CalendarActivity : AppCompatActivity() {
     private lateinit var activeTheme: AppTheme
     private lateinit var db: CalendarEventDbHelper
 
-    private lateinit var tvEventCountBadge: TextView
+    private lateinit var topBar: com.minhtu.myfamily.ui.design.DsTopBar
     private lateinit var tvMonthTitle: TextView
     private lateinit var tvMonthLunarSubtitle: TextView
     private lateinit var tvSelectedSolar: TextView
@@ -93,7 +93,7 @@ class CalendarActivity : AppCompatActivity() {
     }
 
     private fun bindViews() {
-        tvEventCountBadge = findViewById(R.id.tvEventCountBadge)
+        topBar = findViewById(R.id.topBar)
         tvMonthTitle = findViewById(R.id.tvMonthTitle)
         tvMonthLunarSubtitle = findViewById(R.id.tvMonthLunarSubtitle)
         tvSelectedSolar = findViewById(R.id.tvSelectedSolar)
@@ -137,8 +137,7 @@ class CalendarActivity : AppCompatActivity() {
     }
 
     private fun applyThemeAccents() {
-        tvEventCountBadge.backgroundTintList = ColorStateList.valueOf(activeTheme.primarySoftColor)
-        tvEventCountBadge.setTextColor(activeTheme.primaryColor)
+        topBar.applyTheme(activeTheme)
 
         findViewById<MaterialButton>(R.id.btnToday).setTextColor(activeTheme.primaryColor)
         DesignSystem.styleTonalButton(findViewById(R.id.btnAddEventOnDay), activeTheme)
@@ -225,7 +224,7 @@ class CalendarActivity : AppCompatActivity() {
     private fun refreshAll() {
         allEvents = db.getAllEvents()
         val countText = "${allEvents.size} sự kiện"
-        tvEventCountBadge.text = countText
+        topBar.badgeText = countText
         tvUpcomingCount.text = countText
         renderCalendarGrid()
         renderSelectedDayDetails()

@@ -33,11 +33,10 @@ class BillListActivity : AppCompatActivity() {
     private lateinit var adapter: BillListAdapter
     private lateinit var rvBills: RecyclerView
     private lateinit var emptyState: View
-    private lateinit var tvCountBadge: TextView
     private lateinit var etSearch: EditText
     private lateinit var btnClearSearch: ImageButton
     private lateinit var chipGroupTags: ChipGroup
-    private lateinit var llNormalHeader: View
+    private lateinit var llNormalHeader: com.minhtu.myfamily.ui.design.DsTopBar
     private lateinit var llSelectionHeader: View
     private lateinit var tvSelectionCount: TextView
     private lateinit var btnSelectAllBills: MaterialButton
@@ -65,7 +64,6 @@ class BillListActivity : AppCompatActivity() {
 
         rvBills = findViewById(R.id.rvBills)
         emptyState = findViewById(R.id.emptyBillsState)
-        tvCountBadge = findViewById(R.id.tvCountBadge)
         etSearch = findViewById(R.id.etSearchBill)
         btnClearSearch = findViewById(R.id.btnClearBillSearch)
         chipGroupTags = findViewById(R.id.chipGroupTags)
@@ -247,7 +245,7 @@ class BillListActivity : AppCompatActivity() {
         }
 
         submitAdapter()
-        tvCountBadge.text = "${filteredBills.size} hóa đơn"
+        llNormalHeader.badgeText = "${filteredBills.size} hóa đơn"
         emptyState.visibility = if (filteredBills.isEmpty()) View.VISIBLE else View.GONE
         rvBills.visibility = if (filteredBills.isEmpty()) View.GONE else View.VISIBLE
         if (isSelectionMode) updateSelectionUi()

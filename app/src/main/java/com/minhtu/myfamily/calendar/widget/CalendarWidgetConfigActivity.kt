@@ -96,7 +96,10 @@ class CalendarWidgetConfigActivity : AppCompatActivity() {
     }
 
     private fun setupListeners() {
-        findViewById<ImageButton>(R.id.btnBack).setOnClickListener { finish() }
+        findViewById<com.minhtu.myfamily.ui.design.DsTopBar>(R.id.topBar).apply {
+            onBackClick = { finish() }
+            onCloseClick = { finish() }
+        }
 
         btnThemeSystem.setOnClickListener {
             themeMode = WidgetThemeMode.SYSTEM
