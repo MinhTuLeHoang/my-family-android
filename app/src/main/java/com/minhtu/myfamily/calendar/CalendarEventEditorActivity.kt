@@ -202,6 +202,9 @@ class CalendarEventEditorActivity : AppCompatActivity() {
         findViewById<ImageButton>(R.id.btnBack).setOnClickListener {
             AppNavigator.finishBack(this)
         }
+        findViewById<ImageButton>(R.id.btnClose).setOnClickListener {
+            AppNavigator.closeLayerToHome(this)
+        }
 
         btnDeleteEvent.setOnClickListener {
             val current = editingEvent ?: return@setOnClickListener
