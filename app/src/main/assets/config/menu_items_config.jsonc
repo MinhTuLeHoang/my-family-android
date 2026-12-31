@@ -62,6 +62,29 @@
         "storage",
         "cache"
       ]
+    },
+    {
+      // Lịch dương kèm lịch âm Việt Nam và nhắc nhở sự kiện gia đình
+      "id": "calendar",
+      "title": "Lịch âm dương",
+      "subtitle": "Sự kiện & nhắc nhở hằng năm",
+      "icon": "ic_calendar",
+      "iconBgColor": "tile_amber_bg",
+      "iconTintColor": "tile_amber_fg",
+      "keywords": [
+        "lịch",
+        "âm lịch",
+        "dương lịch",
+        "ngày giỗ",
+        "giỗ",
+        "nhắc nhở",
+        "sự kiện",
+        "sinh nhật",
+        "mùng một",
+        "rằm",
+        "tết",
+        "can chi"
+      ]
     }
   ]
 }
