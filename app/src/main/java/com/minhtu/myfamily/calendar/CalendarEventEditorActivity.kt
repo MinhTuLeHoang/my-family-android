@@ -39,7 +39,14 @@ class CalendarEventEditorActivity : AppCompatActivity() {
         const val EXTRA_INITIAL_MONTH = "extra_initial_month"
         const val EXTRA_INITIAL_YEAR = "extra_initial_year"
 
-        private val PRESET_REMINDER_DAYS = listOf(0, 1, 3, 7)
+        private val PRESET_REMINDER_DAYS = listOf(
+            CalendarEvent.REMINDER_PREVIOUS_SATURDAY,
+            CalendarEvent.REMINDER_PREVIOUS_SUNDAY,
+            0,
+            1,
+            3,
+            7
+        )
     }
 
     private lateinit var activeTheme: AppTheme
@@ -125,7 +132,23 @@ class CalendarEventEditorActivity : AppCompatActivity() {
     }
 
     private fun applyStaticStyles() {
-        DesignSystem.applyNestedCard(llDatePickerCard, activeTheme)
+        val softBorder = androidx.core.graphics.ColorUtils.setAlphaComponent(activeTheme.primaryColor, 72)
+        llDatePickerCard.background = DesignSystem.roundedBox(
+            context = this,
+            fillColor = activeTheme.primarySoftColor,
+            strokeColor = softBorder,
+            strokeWidthDp = 1f,
+            cornerRadiusDp = 16f
+        )
+        findViewById<android.view.View>(R.id.flDateIconBadge).background = DesignSystem.roundedBox(
+            context = this,
+            fillColor = activeTheme.primaryColor,
+            cornerRadiusDp = 12f
+        )
+        findViewById<android.widget.ImageView>(R.id.ivDateChevron).imageTintList =
+            ColorStateList.valueOf(activeTheme.primaryColor)
+        tvConvertedPreview.setTextColor(activeTheme.primaryColor)
+
         DesignSystem.applyNestedCard(llReminderTime, activeTheme)
         tvReminderTime.setTextColor(activeTheme.primaryColor)
         btnSaveEvent.backgroundTintList = ColorStateList.valueOf(activeTheme.primaryColor)
@@ -349,19 +372,19 @@ class CalendarEventEditorActivity : AppCompatActivity() {
 
     private fun renderReminderChips() {
         chipGroupReminders.removeAllViews()
-        val allOptions = (PRESET_REMINDER_DAYS + selectedReminderDays).distinct().sorted()
-        allOptions.forEach { days ->
-            val label = if (days == 0) "Đúng ngày" else "Trước $days ngày"
+        val allOptions = CalendarEvent.sortReminderRules(PRESET_REMINDER_DAYS + selectedReminderDays)
+        allOptions.forEach { ruleCode ->
+            val label = CalendarEvent.formatReminderRuleChipLabel(ruleCode)
             val chip = DesignSystem.createTagChip(
                 context = this,
                 label = label,
                 theme = activeTheme,
-                isChecked = selectedReminderDays.contains(days)
+                isChecked = selectedReminderDays.contains(ruleCode)
             ) { checked ->
                 if (checked) {
-                    selectedReminderDays.add(days)
+                    selectedReminderDays.add(ruleCode)
                 } else {
-                    selectedReminderDays.remove(days)
+                    selectedReminderDays.remove(ruleCode)
                 }
             }
             chipGroupReminders.addView(chip)
@@ -498,7 +521,7 @@ class CalendarEventEditorActivity : AppCompatActivity() {
 
         val reminderEnabled = switchReminder.isChecked
         val reminderDays = if (reminderEnabled) {
-            selectedReminderDays.filter { it >= 0 }.distinct().sortedDescending()
+            CalendarEvent.sortReminderRules(selectedReminderDays.toList())
         } else {
             emptyList()
         }

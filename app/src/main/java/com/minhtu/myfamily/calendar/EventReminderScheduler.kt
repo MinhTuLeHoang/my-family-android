@@ -51,13 +51,13 @@ object EventReminderScheduler {
         val today = todaySolarDate()
         val scheduledCodes = HashSet<String>()
 
-        event.reminderDaysBefore.filter { it >= 0 }.distinct().forEach { daysBefore ->
-            val trigger = findNextTrigger(event, daysBefore, today, nowMillis) ?: return@forEach
-            val requestCode = buildRequestCode(event.id, daysBefore)
+        event.reminderDaysBefore.filter { CalendarEvent.isValidReminderRule(it) }.distinct().forEach { ruleCode ->
+            val trigger = findNextTrigger(event, ruleCode, today, nowMillis) ?: return@forEach
+            val requestCode = buildRequestCode(event.id, ruleCode)
             val intent = Intent(appContext, EventReminderReceiver::class.java).apply {
                 action = ACTION_SHOW_REMINDER
                 putExtra(EXTRA_EVENT_ID, event.id)
-                putExtra(EXTRA_DAYS_BEFORE, daysBefore)
+                putExtra(EXTRA_DAYS_BEFORE, trigger.actualDaysBefore)
                 putExtra(EXTRA_OCCURRENCE_YEAR, trigger.occurrence.year)
                 putExtra(EXTRA_OCCURRENCE_MONTH, trigger.occurrence.month)
                 putExtra(EXTRA_OCCURRENCE_DAY, trigger.occurrence.day)
@@ -182,19 +182,21 @@ object EventReminderScheduler {
 
     private data class TriggerInfo(
         val occurrence: SolarDate,
+        val actualDaysBefore: Int,
         val triggerAtMillis: Long
     )
 
     private fun findNextTrigger(
         event: CalendarEvent,
-        daysBefore: Int,
+        ruleCode: Int,
         today: SolarDate,
         nowMillis: Long
     ): TriggerInfo? {
         var searchFrom = today
         repeat(3) {
             val occurrence = VietnameseLunarCalendar.getNextOccurrence(event, searchFrom) ?: return null
-            val remindDate = VietnameseLunarCalendar.addDays(occurrence, -daysBefore)
+            val remindDate = CalendarEvent.resolveReminderDate(occurrence, ruleCode)
+            val actualDaysBefore = VietnameseLunarCalendar.daysBetween(remindDate, occurrence).coerceAtLeast(0)
             val cal = Calendar.getInstance().apply {
                 set(Calendar.YEAR, remindDate.year)
                 set(Calendar.MONTH, remindDate.month - 1)
@@ -205,7 +207,7 @@ object EventReminderScheduler {
                 set(Calendar.MILLISECOND, 0)
             }
             if (cal.timeInMillis > nowMillis + 5_000L) {
-                return TriggerInfo(occurrence, cal.timeInMillis)
+                return TriggerInfo(occurrence, actualDaysBefore, cal.timeInMillis)
             }
             if (event.repeatType == RepeatType.NONE) return null
             searchFrom = VietnameseLunarCalendar.addDays(occurrence, 1)
@@ -213,7 +215,7 @@ object EventReminderScheduler {
         return null
     }
 
-    private fun buildRequestCode(eventId: String, daysBefore: Int): Int {
-        return ("$eventId:$daysBefore").hashCode()
+    private fun buildRequestCode(eventId: String, ruleCode: Int): Int {
+        return ("$eventId:$ruleCode").hashCode()
     }
 }
