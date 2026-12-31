@@ -103,27 +103,19 @@ object CalendarWidgetRenderer {
             else -> 3
         }
 
-        // Background rounded rectangle with user-chosen opacity
-        val bgBitmap = createRoundedRectBitmap(
-            widthPx = dpToPx(context, maxWidthDp.coerceIn(220, 460)),
-            heightPx = dpToPx(context, maxHeightDp.coerceIn(140, 560)),
-            radiusPx = dpToPx(context, 24).toFloat(),
-            fillColor = palette.bgBaseColor,
-            strokeColor = palette.borderColor,
-            strokeWidthPx = dpToPx(context, 1).toFloat()
-        )
-        views.setImageViewBitmap(R.id.ivWidgetBg, bgBitmap)
+        // Background rounded rectangle with user-chosen opacity (XML shape -> 0 bytes Bitmap IPC)
+        val bgOpaque = ColorUtils.setAlphaComponent(palette.bgBaseColor, 255)
+        val bgAlpha = Color.alpha(palette.bgBaseColor)
+        views.setImageViewResource(R.id.ivWidgetBg, R.drawable.bg_widget_rounded)
+        views.setInt(R.id.ivWidgetBg, "setColorFilter", bgOpaque)
+        views.setInt(R.id.ivWidgetBg, "setImageAlpha", bgAlpha)
 
         // Header icon badge (mini cuốn lịch)
-        val iconBadgeBitmap = createRoundedRectBitmap(
-            widthPx = dpToPx(context, 38),
-            heightPx = dpToPx(context, 38),
-            radiusPx = dpToPx(context, 11).toFloat(),
-            fillColor = palette.primarySoftColor,
-            strokeColor = ColorUtils.setAlphaComponent(palette.primaryColor, 50),
-            strokeWidthPx = dpToPx(context, 1).toFloat()
-        )
-        views.setImageViewBitmap(R.id.ivHeaderBadgeBg, iconBadgeBitmap)
+        val badgeOpaque = ColorUtils.setAlphaComponent(palette.primarySoftColor, 255)
+        val badgeAlpha = Color.alpha(palette.primarySoftColor)
+        views.setImageViewResource(R.id.ivHeaderBadgeBg, R.drawable.bg_widget_badge)
+        views.setInt(R.id.ivHeaderBadgeBg, "setColorFilter", badgeOpaque)
+        views.setInt(R.id.ivHeaderBadgeBg, "setImageAlpha", badgeAlpha)
         views.setTextViewText(R.id.tvWidgetBadgeMonth, "THG ${today.month}")
         views.setTextColor(R.id.tvWidgetBadgeMonth, palette.primaryColor)
         views.setTextViewText(R.id.tvWidgetBadgeDay, today.day.toString())
@@ -281,25 +273,17 @@ object CalendarWidgetRenderer {
         val badgeBg = if (isLunar) palette.lunarSoft else palette.primarySoftColor
         val badgeFg = if (isLunar) palette.lunarAccent else palette.primaryColor
 
-        val rowBg = createRoundedRectBitmap(
-            widthPx = dpToPx(context, 300),
-            heightPx = dpToPx(context, 52),
-            radiusPx = dpToPx(context, 14).toFloat(),
-            fillColor = palette.itemBgColor,
-            strokeColor = palette.borderColor,
-            strokeWidthPx = dpToPx(context, 1).toFloat()
-        )
-        row.setImageViewBitmap(R.id.ivItemBg, rowBg)
+        val itemOpaque = ColorUtils.setAlphaComponent(palette.itemBgColor, 255)
+        val itemAlpha = Color.alpha(palette.itemBgColor)
+        row.setImageViewResource(R.id.ivItemBg, R.drawable.bg_widget_item)
+        row.setInt(R.id.ivItemBg, "setColorFilter", itemOpaque)
+        row.setInt(R.id.ivItemBg, "setImageAlpha", itemAlpha)
 
-        val dayBadgeBg = createRoundedRectBitmap(
-            widthPx = dpToPx(context, 38),
-            heightPx = dpToPx(context, 38),
-            radiusPx = dpToPx(context, 10).toFloat(),
-            fillColor = badgeBg,
-            strokeColor = Color.TRANSPARENT,
-            strokeWidthPx = 0f
-        )
-        row.setImageViewBitmap(R.id.ivItemDateBadgeBg, dayBadgeBg)
+        val dayBadgeOpaque = ColorUtils.setAlphaComponent(badgeBg, 255)
+        val dayBadgeAlpha = Color.alpha(badgeBg)
+        row.setImageViewResource(R.id.ivItemDateBadgeBg, R.drawable.bg_widget_badge)
+        row.setInt(R.id.ivItemDateBadgeBg, "setColorFilter", dayBadgeOpaque)
+        row.setInt(R.id.ivItemDateBadgeBg, "setImageAlpha", dayBadgeAlpha)
         row.setTextViewText(R.id.tvItemDay, occurrence.day.toString())
         row.setTextColor(R.id.tvItemDay, badgeFg)
         row.setTextViewText(R.id.tvItemType, if (isLunar) "ÂL" else "DL")
@@ -343,16 +327,21 @@ object CalendarWidgetRenderer {
         markerStyle: WidgetMarkerStyle,
         widthDp: Int
     ): Bitmap {
-        val density = context.resources.displayMetrics.density
-        val widthPx = (widthDp * density).toInt()
+        val rawDensity = context.resources.displayMetrics.density.coerceAtLeast(1f)
         val daysInMonth = VietnameseLunarCalendar.getSolarMonthDays(today.month, today.year)
         val firstJd = VietnameseLunarCalendar.jdFromDate(1, today.month, today.year)
         val mondayOffset = ((firstJd % 7) + 7) % 7
         val rowCount = if (mondayOffset + daysInMonth > 35) 6 else 5
 
+        val baseHeightDp = 20f + rowCount * 36f + 4f
+        val maxBytes = 550_000f
+        val maxScaleForBudget = kotlin.math.sqrt(maxBytes / (4f * widthDp * baseHeightDp))
+        val density = minOf(rawDensity, maxScaleForBudget, 1.85f).coerceAtLeast(1f)
+
+        val widthPx = (widthDp * density).toInt().coerceAtLeast(140)
         val headerHeight = 20f * density
         val cellHeight = 36f * density
-        val heightPx = (headerHeight + rowCount * cellHeight + 4f * density).toInt()
+        val heightPx = (headerHeight + rowCount * cellHeight + 4f * density).toInt().coerceAtLeast(100)
         val cellWidth = widthPx / 7f
 
         val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
@@ -487,37 +476,4 @@ object CalendarWidgetRenderer {
 
         return bitmap
     }
-
-    private fun createRoundedRectBitmap(
-        widthPx: Int,
-        heightPx: Int,
-        radiusPx: Float,
-        fillColor: Int,
-        strokeColor: Int,
-        strokeWidthPx: Float
-    ): Bitmap {
-        val safeW = widthPx.coerceAtLeast(8)
-        val safeH = heightPx.coerceAtLeast(8)
-        val bitmap = Bitmap.createBitmap(safeW, safeH, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val inset = strokeWidthPx / 2f
-        val rect = RectF(inset, inset, safeW - inset, safeH - inset)
-        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = fillColor
-            style = Paint.Style.FILL
-        }
-        canvas.drawRoundRect(rect, radiusPx, radiusPx, fillPaint)
-        if (strokeWidthPx > 0f && Color.alpha(strokeColor) > 0) {
-            val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = strokeColor
-                style = Paint.Style.STROKE
-                strokeWidth = strokeWidthPx
-            }
-            canvas.drawRoundRect(rect, radiusPx, radiusPx, strokePaint)
-        }
-        return bitmap
-    }
-
-    private fun dpToPx(context: Context, dp: Int): Int =
-        (dp * context.resources.displayMetrics.density + 0.5f).toInt()
 }
