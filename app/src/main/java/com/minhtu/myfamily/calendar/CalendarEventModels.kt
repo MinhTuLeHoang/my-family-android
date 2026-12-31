@@ -53,6 +53,69 @@ data class CalendarEvent(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 ) {
+    companion object {
+        const val REMINDER_PREVIOUS_SATURDAY = -1
+        const val REMINDER_PREVIOUS_SUNDAY = -2
+
+        fun isValidReminderRule(code: Int): Boolean =
+            code >= 0 || code == REMINDER_PREVIOUS_SATURDAY || code == REMINDER_PREVIOUS_SUNDAY
+
+        fun sortReminderRules(codes: List<Int>): List<Int> {
+            return codes
+                .filter { isValidReminderRule(it) }
+                .distinct()
+                .sortedWith(
+                    compareBy<Int>(
+                        {
+                            when (it) {
+                                REMINDER_PREVIOUS_SATURDAY -> 0
+                                REMINDER_PREVIOUS_SUNDAY -> 1
+                                0 -> 3
+                                else -> 2
+                            }
+                        },
+                        { if (it > 0) -it else 0 }
+                    )
+                )
+        }
+
+        fun formatReminderRuleChipLabel(code: Int): String = when (code) {
+            REMINDER_PREVIOUS_SATURDAY -> "Thứ 7 trước đó"
+            REMINDER_PREVIOUS_SUNDAY -> "Chủ nhật trước đó"
+            0 -> "Đúng ngày"
+            else -> "Trước $code ngày"
+        }
+
+        fun formatReminderRuleSummaryLabel(code: Int): String = when (code) {
+            REMINDER_PREVIOUS_SATURDAY -> "thứ 7 trước đó"
+            REMINDER_PREVIOUS_SUNDAY -> "chủ nhật trước đó"
+            0 -> "đúng ngày"
+            else -> "trước $code ngày"
+        }
+
+        /**
+         * Tính ngày dương lịch gửi nhắc nhở cho một lần diễn ra cụ thể của sự kiện.
+         */
+        fun resolveReminderDate(occurrence: SolarDate, ruleCode: Int): SolarDate {
+            val jd = VietnameseLunarCalendar.jdFromDate(occurrence.day, occurrence.month, occurrence.year)
+            // jd % 7 == 0 là Thứ Hai ... 5 là Thứ Bảy, 6 là Chủ Nhật
+            val dow = ((jd % 7) + 7) % 7
+            return when (ruleCode) {
+                REMINDER_PREVIOUS_SATURDAY -> {
+                    val back = ((dow - 5 + 7) % 7).let { if (it == 0) 7 else it }
+                    VietnameseLunarCalendar.addDays(occurrence, -back)
+                }
+
+                REMINDER_PREVIOUS_SUNDAY -> {
+                    val back = ((dow - 6 + 7) % 7).let { if (it == 0) 7 else it }
+                    VietnameseLunarCalendar.addDays(occurrence, -back)
+                }
+
+                else -> VietnameseLunarCalendar.addDays(occurrence, -ruleCode.coerceAtLeast(0))
+            }
+        }
+    }
+
     fun formatDateRule(): String {
         val leapText = if (calendarType == CalendarType.LUNAR && isLeapMonth) " nhuận" else ""
         val typeText = if (calendarType == CalendarType.LUNAR) "âm lịch" else "dương lịch"
@@ -65,10 +128,9 @@ data class CalendarEvent(
 
     fun formatReminderSummary(): String {
         if (!reminderEnabled || reminderDaysBefore.isEmpty()) return "Không nhắc nhở"
-        val sorted = reminderDaysBefore.distinct().sortedDescending()
-        val parts = sorted.map { days ->
-            if (days == 0) "đúng ngày" else "trước $days ngày"
-        }
+        val sorted = sortReminderRules(reminderDaysBefore)
+        if (sorted.isEmpty()) return "Không nhắc nhở"
+        val parts = sorted.map { formatReminderRuleSummaryLabel(it) }
         val time = "%02d:%02d".format(reminderHour, reminderMinute)
         return "Nhắc ${parts.joinToString(", ")} lúc $time"
     }

@@ -151,7 +151,7 @@ class CalendarEventDbHelper(context: Context) :
 
     private fun encodeDays(days: List<Int>): String {
         val arr = JSONArray()
-        days.filter { it >= 0 }.distinct().sortedDescending().forEach { arr.put(it) }
+        CalendarEvent.sortReminderRules(days).forEach { arr.put(it) }
         return arr.toString()
     }
 
@@ -161,10 +161,10 @@ class CalendarEventDbHelper(context: Context) :
             val arr = JSONArray(json)
             buildList {
                 for (i in 0 until arr.length()) {
-                    val value = arr.optInt(i, -1)
-                    if (value >= 0) add(value)
+                    val value = arr.optInt(i, Int.MIN_VALUE)
+                    if (CalendarEvent.isValidReminderRule(value)) add(value)
                 }
-            }.distinct().sortedDescending()
+            }.let { CalendarEvent.sortReminderRules(it) }
         }.getOrDefault(emptyList())
     }
 }

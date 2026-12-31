@@ -100,4 +100,40 @@ class VietnameseLunarCalendarTest {
         assertEquals(SolarDate(10, 5, 2025), VietnameseLunarCalendar.getNextOccurrence(onceEvent, SolarDate(1, 5, 2025)))
         assertNull(VietnameseLunarCalendar.getNextOccurrence(onceEvent, SolarDate(11, 5, 2025)))
     }
+
+    @Test
+    fun weekendReminderRules_resolveToPreviousSaturdayAndSunday() {
+        // 08/06/2026 là Thứ Hai
+        val monday = SolarDate(8, 6, 2026)
+        assertEquals(
+            SolarDate(6, 6, 2026),
+            CalendarEvent.resolveReminderDate(monday, CalendarEvent.REMINDER_PREVIOUS_SATURDAY)
+        )
+        assertEquals(
+            SolarDate(7, 6, 2026),
+            CalendarEvent.resolveReminderDate(monday, CalendarEvent.REMINDER_PREVIOUS_SUNDAY)
+        )
+
+        // 06/06/2026 là Thứ Bảy -> Thứ 7 trước đó phải là 30/05/2026 (7 ngày trước)
+        val saturday = SolarDate(6, 6, 2026)
+        assertEquals(
+            SolarDate(30, 5, 2026),
+            CalendarEvent.resolveReminderDate(saturday, CalendarEvent.REMINDER_PREVIOUS_SATURDAY)
+        )
+        assertEquals(
+            SolarDate(31, 5, 2026),
+            CalendarEvent.resolveReminderDate(saturday, CalendarEvent.REMINDER_PREVIOUS_SUNDAY)
+        )
+
+        // 07/06/2026 là Chủ Nhật -> Chủ nhật trước đó phải là 31/05/2026 (7 ngày trước)
+        val sunday = SolarDate(7, 6, 2026)
+        assertEquals(
+            SolarDate(6, 6, 2026),
+            CalendarEvent.resolveReminderDate(sunday, CalendarEvent.REMINDER_PREVIOUS_SATURDAY)
+        )
+        assertEquals(
+            SolarDate(31, 5, 2026),
+            CalendarEvent.resolveReminderDate(sunday, CalendarEvent.REMINDER_PREVIOUS_SUNDAY)
+        )
+    }
 }
