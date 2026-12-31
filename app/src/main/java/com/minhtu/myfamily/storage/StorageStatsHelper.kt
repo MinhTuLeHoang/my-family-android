@@ -264,6 +264,7 @@ object StorageStatsHelper {
                     val calendarHelper = CalendarEventDbHelper.getInstance(context)
                     calendarHelper.deleteAll()
                     runCatching { calendarHelper.writableDatabase.execSQL("VACUUM") }
+                    com.minhtu.myfamily.calendar.widget.CalendarWidgetProvider.refreshAll(context)
                     true
                 }
                 ITEM_CACHE_FILES -> {

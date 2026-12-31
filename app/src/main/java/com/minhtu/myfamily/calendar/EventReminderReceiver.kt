@@ -20,6 +20,7 @@ class EventReminderReceiver : BroadcastReceiver() {
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED -> {
                 EventReminderScheduler.rescheduleAll(context)
+                com.minhtu.myfamily.calendar.widget.CalendarWidgetProvider.refreshAll(context)
             }
 
             EventReminderScheduler.ACTION_SHOW_REMINDER -> {

@@ -189,6 +189,7 @@ class CalendarEventEditorActivity : AppCompatActivity() {
                 .setPositiveButton("Xóa") { _, _ ->
                     EventReminderScheduler.cancelForEvent(this, current.id)
                     db.deleteEvent(current.id)
+                    com.minhtu.myfamily.calendar.widget.CalendarWidgetProvider.refreshAll(this)
                     Toast.makeText(this, "Đã xóa sự kiện", Toast.LENGTH_SHORT).show()
                     AppNavigator.finishBack(this)
                 }
@@ -538,6 +539,7 @@ class CalendarEventEditorActivity : AppCompatActivity() {
 
         db.upsertEvent(event)
         EventReminderScheduler.scheduleForEvent(this, event)
+        com.minhtu.myfamily.calendar.widget.CalendarWidgetProvider.refreshAll(this)
 
         Toast.makeText(this, "Đã lưu sự kiện", Toast.LENGTH_SHORT).show()
         AppNavigator.finishBack(this)

@@ -106,6 +106,7 @@ object ThemeManager {
     fun setActiveTheme(context: Context, theme: AppTheme) {
         val prefs = context.applicationContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         prefs.edit().putString(KEY_THEME_ID, theme.id).apply()
+        com.minhtu.myfamily.calendar.widget.CalendarWidgetProvider.refreshAll(context)
     }
 
     /**
