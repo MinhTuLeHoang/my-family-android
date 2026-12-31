@@ -43,7 +43,7 @@ class TcbSummaryActivity : AppCompatActivity() {
     private lateinit var db: TcbDbHelper
     private lateinit var adapter: TcbTransactionAdapter
 
-    private lateinit var tvCountBadge: TextView
+    private lateinit var topBar: com.minhtu.myfamily.ui.design.DsTopBar
     private lateinit var cardPermission: View
     private lateinit var tvPermissionStatus: TextView
     private lateinit var btnGrantPermission: MaterialButton
@@ -108,7 +108,7 @@ class TcbSummaryActivity : AppCompatActivity() {
     }
 
     private fun bindViews() {
-        tvCountBadge = findViewById(R.id.tvCountBadge)
+        topBar = findViewById(R.id.topBar)
         cardPermission = findViewById(R.id.cardPermission)
         tvPermissionStatus = findViewById(R.id.tvPermissionStatus)
         btnGrantPermission = findViewById(R.id.btnGrantPermission)
@@ -436,7 +436,7 @@ class TcbSummaryActivity : AppCompatActivity() {
         val items = db.getByPeriod(currentPeriod)
         val summary = TcbNotificationParser.computeSummary(items)
 
-        tvCountBadge.text = "${items.size} giao dịch"
+        topBar.badgeText = "${items.size} giao dịch"
         val netPrefix = when {
             summary.net > 0L -> "+"
             else -> ""
