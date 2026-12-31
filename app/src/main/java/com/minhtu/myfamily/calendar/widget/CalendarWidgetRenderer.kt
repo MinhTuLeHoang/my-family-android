@@ -130,8 +130,12 @@ object CalendarWidgetRenderer {
         )
         views.setTextColor(R.id.tvWidgetLunarSubtitle, palette.textSecondary)
 
-        // Action icons color
-        views.setInt(R.id.btnWidgetSettings, "setColorFilter", palette.textSecondary)
+        // Soft circular '+' button matching UI proposal
+        val addBgOpaque = ColorUtils.setAlphaComponent(palette.primarySoftColor, 255)
+        val addBgAlpha = Color.alpha(palette.primarySoftColor)
+        views.setImageViewResource(R.id.ivWidgetAddBg, R.drawable.bg_widget_circle)
+        views.setInt(R.id.ivWidgetAddBg, "setColorFilter", addBgOpaque)
+        views.setInt(R.id.ivWidgetAddBg, "setImageAlpha", addBgAlpha)
         views.setInt(R.id.btnWidgetAdd, "setColorFilter", palette.primaryColor)
         views.setInt(R.id.ivWidgetDivider, "setBackgroundColor", palette.borderColor)
 
@@ -160,34 +164,30 @@ object CalendarWidgetRenderer {
             addIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        views.setOnClickPendingIntent(R.id.btnWidgetAdd, addPi)
+        views.setOnClickPendingIntent(R.id.flWidgetAddButton, addPi)
 
-        val configIntent = Intent(context, CalendarWidgetConfigActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-        }
-        val configPi = PendingIntent.getActivity(
-            context,
-            appWidgetId * 10 + 3,
-            configIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        views.setOnClickPendingIntent(R.id.btnWidgetSettings, configPi)
-
-        // Mini calendar grid bitmap
+        // Mini calendar grid bitmap + legend row
         if (showMiniCalendar) {
             views.setViewVisibility(R.id.ivWidgetMiniCalendar, View.VISIBLE)
+            views.setViewVisibility(R.id.llWidgetLegend, View.VISIBLE)
             val calBitmap = renderMiniCalendarBitmap(
                 context = context,
                 today = today,
                 allEvents = allEvents,
                 palette = palette,
                 markerStyle = settings.markerStyle,
-                widthDp = (maxWidthDp - 24).coerceIn(220, 420)
+                widthDp = (maxWidthDp - 28).coerceIn(220, 420)
             )
             views.setImageViewBitmap(R.id.ivWidgetMiniCalendar, calBitmap)
+            views.setImageViewResource(R.id.ivLegendLunarDot, R.drawable.bg_widget_circle)
+            views.setInt(R.id.ivLegendLunarDot, "setColorFilter", ColorUtils.setAlphaComponent(palette.lunarAccent, 255))
+            views.setImageViewResource(R.id.ivLegendSolarDot, R.drawable.bg_widget_circle)
+            views.setInt(R.id.ivLegendSolarDot, "setColorFilter", ColorUtils.setAlphaComponent(palette.primaryColor, 255))
+            views.setTextColor(R.id.tvLegendLunar, palette.textSecondary)
+            views.setTextColor(R.id.tvLegendSolar, palette.textSecondary)
         } else {
             views.setViewVisibility(R.id.ivWidgetMiniCalendar, View.GONE)
+            views.setViewVisibility(R.id.llWidgetLegend, View.GONE)
         }
 
         // Group events into TODAY & UPCOMING
@@ -214,6 +214,11 @@ object CalendarWidgetRenderer {
             views.setViewVisibility(R.id.llTodayGroup, View.GONE)
             views.setViewVisibility(R.id.llUpcomingGroup, View.GONE)
             views.setViewVisibility(R.id.llWidgetEmpty, View.VISIBLE)
+            val emptyBadgeOpaque = ColorUtils.setAlphaComponent(palette.primarySoftColor, 255)
+            val emptyBadgeAlpha = Color.alpha(palette.primarySoftColor)
+            views.setImageViewResource(R.id.ivWidgetEmptyBadgeBg, R.drawable.bg_widget_badge)
+            views.setInt(R.id.ivWidgetEmptyBadgeBg, "setColorFilter", emptyBadgeOpaque)
+            views.setInt(R.id.ivWidgetEmptyBadgeBg, "setImageAlpha", emptyBadgeAlpha)
             views.setInt(R.id.ivWidgetEmptyIcon, "setColorFilter", palette.primaryColor)
             views.setTextColor(R.id.tvWidgetEmptyTitle, palette.textPrimary)
             views.setTextColor(R.id.tvWidgetEmptySubtitle, palette.textSecondary)
@@ -319,7 +324,7 @@ object CalendarWidgetRenderer {
         return row
     }
 
-    private fun renderMiniCalendarBitmap(
+    internal fun renderMiniCalendarBitmap(
         context: Context,
         today: SolarDate,
         allEvents: List<CalendarEvent>,
