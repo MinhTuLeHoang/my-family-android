@@ -5,6 +5,7 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.text.InputType
 import android.view.View
 import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
@@ -98,7 +99,11 @@ object DesignSystem {
         button.cornerRadius = dp(button.context, 14f)
     }
 
-    fun styleTextInputLayout(layout: TextInputLayout, theme: AppTheme = ThemeManager.getActiveTheme(layout.context)) {
+    fun styleTextInputLayout(
+        layout: TextInputLayout,
+        theme: AppTheme = ThemeManager.getActiveTheme(layout.context),
+        allowClear: Boolean = true
+    ) {
         val radius = dp(layout.context, 14f).toFloat()
         val hintColor = ContextCompat.getColor(layout.context, R.color.text_hint)
         layout.setBoxCornerRadii(radius, radius, radius, radius)
@@ -128,20 +133,33 @@ object DesignSystem {
         )
         layout.placeholderTextColor = ColorStateList.valueOf(hintColor)
         layout.editText?.setHintTextColor(hintColor)
+        if (allowClear && layout.endIconMode == TextInputLayout.END_ICON_NONE) {
+            val editText = layout.editText
+            val isEditable = editText == null || (editText.isFocusable && editText.inputType != InputType.TYPE_NULL)
+            if (isEditable) {
+                layout.endIconMode = TextInputLayout.END_ICON_CLEAR_TEXT
+                layout.setEndIconTintList(ColorStateList.valueOf(hintColor))
+                layout.endIconContentDescription = "Xóa nội dung"
+            }
+        }
     }
 
     /**
-     * Recursively applies theme-consistent outline & soft hint colors to every TextInputLayout
-     * under [root].
+     * Recursively applies theme-consistent outline, soft hint colors, and optional clear button
+     * (enabled by default) to every TextInputLayout under [root].
      */
-    fun styleAllTextInputs(root: View, theme: AppTheme = ThemeManager.getActiveTheme(root.context)) {
+    fun styleAllTextInputs(
+        root: View,
+        theme: AppTheme = ThemeManager.getActiveTheme(root.context),
+        allowClear: Boolean = true
+    ) {
         if (root is TextInputLayout) {
-            styleTextInputLayout(root, theme)
+            styleTextInputLayout(root, theme, allowClear)
             return
         }
         if (root is android.view.ViewGroup) {
             for (i in 0 until root.childCount) {
-                styleAllTextInputs(root.getChildAt(i), theme)
+                styleAllTextInputs(root.getChildAt(i), theme, allowClear)
             }
         }
     }

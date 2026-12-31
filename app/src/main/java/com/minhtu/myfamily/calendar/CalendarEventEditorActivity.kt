@@ -52,8 +52,7 @@ class CalendarEventEditorActivity : AppCompatActivity() {
     private lateinit var activeTheme: AppTheme
     private lateinit var db: CalendarEventDbHelper
 
-    private lateinit var tvEditorTitle: TextView
-    private lateinit var btnDeleteEvent: ImageButton
+    private lateinit var topBar: com.minhtu.myfamily.ui.design.DsTopBar
     private lateinit var etTitle: TextInputEditText
     private lateinit var etNote: TextInputEditText
     private lateinit var btnTypeLunar: MaterialButton
@@ -111,8 +110,7 @@ class CalendarEventEditorActivity : AppCompatActivity() {
     }
 
     private fun bindViews() {
-        tvEditorTitle = findViewById(R.id.tvEditorTitle)
-        btnDeleteEvent = findViewById(R.id.btnDeleteEvent)
+        topBar = findViewById(R.id.topBar)
         etTitle = findViewById(R.id.etTitle)
         etNote = findViewById(R.id.etNote)
         btnTypeLunar = findViewById(R.id.btnTypeLunar)
@@ -160,8 +158,8 @@ class CalendarEventEditorActivity : AppCompatActivity() {
             val existing = db.getEventById(eventId)
             if (existing != null) {
                 editingEvent = existing
-                tvEditorTitle.text = "Sửa sự kiện"
-                btnDeleteEvent.visibility = View.VISIBLE
+                topBar.title = "Sửa sự kiện"
+                topBar.showDelete = true
                 etTitle.setText(existing.title)
                 etNote.setText(existing.note)
                 selectedCalendarType = existing.calendarType
@@ -199,24 +197,22 @@ class CalendarEventEditorActivity : AppCompatActivity() {
     }
 
     private fun setupListeners() {
-        findViewById<ImageButton>(R.id.btnBack).setOnClickListener {
-            AppNavigator.finishBack(this)
-        }
-
-        btnDeleteEvent.setOnClickListener {
-            val current = editingEvent ?: return@setOnClickListener
-            AlertDialog.Builder(this)
-                .setTitle("Xóa sự kiện?")
-                .setMessage("Bạn có chắc muốn xóa sự kiện \"${current.title}\" không?")
-                .setNegativeButton("Hủy", null)
-                .setPositiveButton("Xóa") { _, _ ->
-                    EventReminderScheduler.cancelForEvent(this, current.id)
-                    db.deleteEvent(current.id)
-                    com.minhtu.myfamily.calendar.widget.CalendarWidgetProvider.refreshAll(this)
-                    Toast.makeText(this, "Đã xóa sự kiện", Toast.LENGTH_SHORT).show()
-                    AppNavigator.finishBack(this)
-                }
-                .show()
+        topBar.onDeleteClick = {
+            val current = editingEvent
+            if (current != null) {
+                AlertDialog.Builder(this)
+                    .setTitle("Xóa sự kiện?")
+                    .setMessage("Bạn có chắc muốn xóa sự kiện \"${current.title}\" không?")
+                    .setNegativeButton("Hủy", null)
+                    .setPositiveButton("Xóa") { _, _ ->
+                        EventReminderScheduler.cancelForEvent(this, current.id)
+                        db.deleteEvent(current.id)
+                        com.minhtu.myfamily.calendar.widget.CalendarWidgetProvider.refreshAll(this)
+                        Toast.makeText(this, "Đã xóa sự kiện", Toast.LENGTH_SHORT).show()
+                        AppNavigator.finishBack(this)
+                    }
+                    .show()
+            }
         }
 
         btnTypeLunar.setOnClickListener {

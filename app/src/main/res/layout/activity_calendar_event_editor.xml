@@ -10,46 +10,12 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <!-- Top Bar -->
-        <LinearLayout
+        <com.minhtu.myfamily.ui.design.DsTopBar
+            android:id="@+id/topBar"
             android:layout_width="match_parent"
-            android:layout_height="60dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp">
-
-            <ImageButton
-                android:id="@+id/btnBack"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/cd_back"
-                android:padding="10dp"
-                android:src="@drawable/ic_arrow_back" />
-
-            <TextView
-                android:id="@+id/tvEditorTitle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
-                android:layout_weight="1"
-                android:text="Thêm sự kiện"
-                android:textColor="@color/text_primary"
-                android:textSize="20sp"
-                android:textStyle="bold" />
-
-            <ImageButton
-                android:id="@+id/btnDeleteEvent"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="Xóa sự kiện"
-                android:padding="10dp"
-                android:src="@drawable/ic_delete"
-                android:visibility="gone"
-                app:tint="@color/status_error" />
-        </LinearLayout>
+            android:layout_height="wrap_content"
+            app:deleteContentDescription="Xóa sự kiện"
+            app:title="Thêm sự kiện" />
 
         <ScrollView
             android:layout_width="match_parent"

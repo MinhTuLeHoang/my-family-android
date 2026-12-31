@@ -67,13 +67,13 @@ class PdfPreviewActivity : AppCompatActivity() {
 
     private fun renderPdfPages(file: File) {
         val container = findViewById<LinearLayout>(R.id.llPdfPagesContainer)
-        val tvPageCount = findViewById<TextView>(R.id.tvPdfPageCount)
+        val topBar = findViewById<com.minhtu.myfamily.ui.design.DsTopBar>(R.id.topBar)
 
         runCatching {
             ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
                 PdfRenderer(fd).use { renderer ->
                     val count = renderer.pageCount
-                    tvPageCount.text = "$count trang • File tạm (tự tạo lại khi cần)"
+                    topBar.subtitle = "$count trang • File tạm (tự tạo lại khi cần)"
 
                     val targetWidth = (resources.displayMetrics.widthPixels - (32 * resources.displayMetrics.density).toInt())
                         .coerceAtLeast(600)

@@ -5,7 +5,6 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.text.Editable
-import android.text.InputType
 import android.text.TextWatcher
 import android.util.AttributeSet
 import android.view.Gravity
@@ -32,7 +31,17 @@ class DsInputField @JvmOverloads constructor(
     private var theme: AppTheme = ThemeManager.getActiveTheme(context)
     private var externalFocusListener: OnFocusChangeListener? = null
     private var clearIcon: Drawable? = null
-    private var isClearEnabled: Boolean = false
+
+    /**
+     * Controls whether the inline clear (X) button is displayed when non-empty.
+     * Enabled by default across all input types; override via `app:allowClear="false"`
+     * or `input.allowClear = false`.
+     */
+    var allowClear: Boolean = true
+        set(value) {
+            field = value
+            updateClearIcon()
+        }
 
     init {
         setTextColor(ContextCompat.getColor(context, R.color.text_primary))
@@ -46,9 +55,14 @@ class DsInputField @JvmOverloads constructor(
         setPaddingRelative(padH, padV, padH, padV)
         compoundDrawablePadding = DesignSystem.dp(context, 6f)
 
-        val inputClass = inputType and InputType.TYPE_MASK_CLASS
-        isClearEnabled = inputClass != InputType.TYPE_CLASS_NUMBER &&
-            inputClass != InputType.TYPE_CLASS_PHONE
+        if (attrs != null) {
+            val ta = context.obtainStyledAttributes(attrs, R.styleable.DsInputField, defStyleAttr, 0)
+            try {
+                allowClear = ta.getBoolean(R.styleable.DsInputField_allowClear, true)
+            } finally {
+                ta.recycle()
+            }
+        }
 
         clearIcon = ContextCompat.getDrawable(context, R.drawable.ic_close)?.mutate()?.let { raw ->
             val wrapped = DrawableCompat.wrap(raw)
@@ -76,15 +90,11 @@ class DsInputField @JvmOverloads constructor(
     }
 
     fun setClearButtonEnabled(enabled: Boolean) {
-        isClearEnabled = enabled
-        updateClearIcon()
+        allowClear = enabled
     }
 
     override fun setInputType(type: Int) {
         super.setInputType(type)
-        val inputClass = type and InputType.TYPE_MASK_CLASS
-        isClearEnabled = inputClass != InputType.TYPE_CLASS_NUMBER &&
-            inputClass != InputType.TYPE_CLASS_PHONE
         updateClearIcon()
     }
 
@@ -98,7 +108,7 @@ class DsInputField @JvmOverloads constructor(
     }
 
     private fun updateClearIcon() {
-        val shouldShow = isClearEnabled && isEnabled && !text.isNullOrEmpty()
+        val shouldShow = allowClear && isEnabled && !text.isNullOrEmpty()
         val endDrawable = if (shouldShow) clearIcon else null
         val current = compoundDrawablesRelative
         if (current[2] !== endDrawable) {

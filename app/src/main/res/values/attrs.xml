@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <declare-styleable name="DsInputField">
+        <attr name="allowClear" format="boolean" />
+    </declare-styleable>
+
+    <declare-styleable name="DsTopBar">
+        <attr name="title" format="string" />
+        <attr name="subtitle" format="string" />
+        <attr name="badgeText" format="string" />
+        <attr name="showBack" format="boolean" />
+        <attr name="showClose" format="boolean" />
+        <attr name="deleteContentDescription" format="string" />
+    </declare-styleable>
+</resources>

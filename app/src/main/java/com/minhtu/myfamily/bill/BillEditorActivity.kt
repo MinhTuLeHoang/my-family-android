@@ -63,7 +63,7 @@ class BillEditorActivity : AppCompatActivity() {
     private lateinit var tvSummaryHeader: TextView
     private lateinit var tvValidationError: TextView
     private lateinit var llSummaryBreakdown: LinearLayout
-    private lateinit var btnDeleteEditorBill: ImageButton
+    private lateinit var topBar: com.minhtu.myfamily.ui.design.DsTopBar
     private lateinit var rowPayerPicker: View
     private lateinit var ivPayerIcon: ImageView
     private lateinit var tvSelectedPayer: TextView
@@ -158,8 +158,8 @@ class BillEditorActivity : AppCompatActivity() {
                 etTitle.setText(existing.title)
                 etTotalAmount.setText(BillSplitCalculator.formatNumberInput(existing.totalAmount))
                 etNote.setText(existing.note)
-                findViewById<TextView>(R.id.tvEditorTitle).text = "Chỉnh sửa hóa đơn"
-                btnDeleteEditorBill.visibility = View.VISIBLE
+                topBar.title = "Chỉnh sửa hóa đơn"
+                topBar.showDelete = true
             }
         }
 
@@ -197,7 +197,7 @@ class BillEditorActivity : AppCompatActivity() {
         tvSummaryHeader = findViewById(R.id.tvSummaryHeader)
         tvValidationError = findViewById(R.id.tvValidationError)
         llSummaryBreakdown = findViewById(R.id.llSummaryBreakdown)
-        btnDeleteEditorBill = findViewById(R.id.btnDeleteEditorBill)
+        topBar = findViewById(R.id.topBar)
         rowPayerPicker = findViewById(R.id.rowPayerPicker)
         ivPayerIcon = findViewById(R.id.ivPayerIcon)
         tvSelectedPayer = findViewById(R.id.tvSelectedPayer)
@@ -220,16 +220,15 @@ class BillEditorActivity : AppCompatActivity() {
         com.minhtu.myfamily.ui.navigation.AppNavigator.registerBackHandler(this) {
             cleanupUnsavedImagesIfNeeded()
         }
-        findViewById<ImageButton>(R.id.btnBack).setOnClickListener {
+        topBar.onBackClick = {
             cleanupUnsavedImagesIfNeeded()
             com.minhtu.myfamily.ui.navigation.AppNavigator.finishBack(this)
         }
-        findViewById<ImageButton>(R.id.btnClose).setOnClickListener {
+        topBar.onCloseClick = {
             cleanupUnsavedImagesIfNeeded()
             com.minhtu.myfamily.ui.navigation.AppNavigator.closeLayerToHome(this)
         }
-
-        btnDeleteEditorBill.setOnClickListener {
+        topBar.onDeleteClick = {
             confirmDeleteBill()
         }
 
@@ -1147,7 +1146,7 @@ class BillEditorActivity : AppCompatActivity() {
         newlyAddedImages.clear()
         originalImagePaths.clear()
         originalImagePaths.addAll(bill.imagePaths)
-        btnDeleteEditorBill.visibility = View.VISIBLE
+        topBar.showDelete = true
 
         if (showToast) {
             Toast.makeText(this, "Đã lưu hóa đơn \"${bill.title}\"!", Toast.LENGTH_SHORT).show()
