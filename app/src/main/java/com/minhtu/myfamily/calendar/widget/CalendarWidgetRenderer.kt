@@ -139,54 +139,102 @@ object CalendarWidgetRenderer {
         views.setInt(R.id.btnWidgetAdd, "setColorFilter", palette.primaryColor)
         views.setInt(R.id.ivWidgetDivider, "setBackgroundColor", palette.borderColor)
 
-        // Click intents
-        val openCalendarIntent = Intent(context, CalendarActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val openCalendarPi = PendingIntent.getActivity(
-            context,
-            appWidgetId * 10 + 1,
-            openCalendarIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val selectedDate = CalendarWidgetPrefs.getSelectedDate(context, appWidgetId, fallback = today)
+        val lunarSelected = VietnameseLunarCalendar.solarToLunar(
+            selectedDate.day,
+            selectedDate.month,
+            selectedDate.year
         )
-        views.setOnClickPendingIntent(R.id.llWidgetHeaderInfo, openCalendarPi)
-        views.setOnClickPendingIntent(R.id.ivWidgetMiniCalendar, openCalendarPi)
 
+        // ONLY the '+' button opens the app (pre-filled with currently selected day on the widget!)
         val addIntent = Intent(context, CalendarEventEditorActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(CalendarEventEditorActivity.EXTRA_INITIAL_DAY, today.day)
-            putExtra(CalendarEventEditorActivity.EXTRA_INITIAL_MONTH, today.month)
-            putExtra(CalendarEventEditorActivity.EXTRA_INITIAL_YEAR, today.year)
+            putExtra(CalendarEventEditorActivity.EXTRA_INITIAL_DAY, selectedDate.day)
+            putExtra(CalendarEventEditorActivity.EXTRA_INITIAL_MONTH, selectedDate.month)
+            putExtra(CalendarEventEditorActivity.EXTRA_INITIAL_YEAR, selectedDate.year)
         }
         val addPi = PendingIntent.getActivity(
             context,
-            appWidgetId * 10 + 2,
+            appWidgetId * 100 + 2,
             addIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         views.setOnClickPendingIntent(R.id.flWidgetAddButton, addPi)
 
-        // Mini calendar grid bitmap + legend row
+        // Native weekday header + Mini calendar grid bitmap + interactive touch overlay + legend row
+        val weekdayIds = intArrayOf(
+            R.id.tvWd0, R.id.tvWd1, R.id.tvWd2, R.id.tvWd3, R.id.tvWd4, R.id.tvWd5, R.id.tvWd6
+        )
+        val touchCellIds = intArrayOf(
+            R.id.touch_c0, R.id.touch_c1, R.id.touch_c2, R.id.touch_c3,
+            R.id.touch_c4, R.id.touch_c5, R.id.touch_c6
+        )
+
         if (showMiniCalendar) {
-            views.setViewVisibility(R.id.ivWidgetMiniCalendar, View.VISIBLE)
+            views.setViewVisibility(R.id.llWidgetWeekdays, View.VISIBLE)
+            views.setViewVisibility(R.id.flWidgetCalendarFrame, View.VISIBLE)
             views.setViewVisibility(R.id.llWidgetLegend, View.VISIBLE)
+
+            for (col in 0 until 7) {
+                views.setTextColor(weekdayIds[col], if (col == 6) palette.sundayColor else palette.textSecondary)
+            }
+
             val calBitmap = renderMiniCalendarBitmap(
                 context = context,
                 today = today,
+                selectedDate = selectedDate,
                 allEvents = allEvents,
                 palette = palette,
                 markerStyle = settings.markerStyle,
                 widthDp = (maxWidthDp - 28).coerceIn(220, 420)
             )
             views.setImageViewBitmap(R.id.ivWidgetMiniCalendar, calBitmap)
+
+            // Build exact matching touch overlay rows (5 or 6 rows x 7 clickable cells)
+            val daysInMonth = VietnameseLunarCalendar.getSolarMonthDays(today.month, today.year)
+            val firstJd = VietnameseLunarCalendar.jdFromDate(1, today.month, today.year)
+            val mondayOffset = ((firstJd % 7) + 7) % 7
+            val rowCount = if (mondayOffset + daysInMonth > 35) 6 else 5
+            val startSolar = VietnameseLunarCalendar.addDays(SolarDate(1, today.month, today.year), -mondayOffset)
+
+            views.removeAllViews(R.id.llCalendarTouchGrid)
+            for (r in 0 until rowCount) {
+                val rowView = RemoteViews(context.packageName, R.layout.widget_calendar_touch_row)
+                for (c in 0 until 7) {
+                    val cellSolar = VietnameseLunarCalendar.addDays(startSolar, r * 7 + c)
+                    val selectIntent = Intent(context, CalendarWidgetProvider::class.java).apply {
+                        action = CalendarWidgetProvider.ACTION_SELECT_DAY
+                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                        putExtra(CalendarWidgetProvider.EXTRA_DAY, cellSolar.day)
+                        putExtra(CalendarWidgetProvider.EXTRA_MONTH, cellSolar.month)
+                        putExtra(CalendarWidgetProvider.EXTRA_YEAR, cellSolar.year)
+                    }
+                    val reqCode = appWidgetId * 1000 + r * 7 + c
+                    val selectPi = PendingIntent.getBroadcast(
+                        context,
+                        reqCode,
+                        selectIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    rowView.setOnClickPendingIntent(touchCellIds[c], selectPi)
+                }
+                views.addView(R.id.llCalendarTouchGrid, rowView)
+            }
+
             views.setImageViewResource(R.id.ivLegendLunarDot, R.drawable.bg_widget_circle)
             views.setInt(R.id.ivLegendLunarDot, "setColorFilter", ColorUtils.setAlphaComponent(palette.lunarAccent, 255))
             views.setImageViewResource(R.id.ivLegendSolarDot, R.drawable.bg_widget_circle)
             views.setInt(R.id.ivLegendSolarDot, "setColorFilter", ColorUtils.setAlphaComponent(palette.primaryColor, 255))
             views.setTextColor(R.id.tvLegendLunar, palette.textSecondary)
             views.setTextColor(R.id.tvLegendSolar, palette.textSecondary)
+            views.setTextViewText(
+                R.id.tvWidgetSelectedHint,
+                "%02d/%02d • %02d/%02d ÂL".format(selectedDate.day, selectedDate.month, lunarSelected.day, lunarSelected.month)
+            )
+            views.setTextColor(R.id.tvWidgetSelectedHint, palette.primaryColor)
         } else {
-            views.setViewVisibility(R.id.ivWidgetMiniCalendar, View.GONE)
+            views.setViewVisibility(R.id.llWidgetWeekdays, View.GONE)
+            views.setViewVisibility(R.id.flWidgetCalendarFrame, View.GONE)
             views.setViewVisibility(R.id.llWidgetLegend, View.GONE)
         }
 
@@ -222,7 +270,6 @@ object CalendarWidgetRenderer {
             views.setInt(R.id.ivWidgetEmptyIcon, "setColorFilter", palette.primaryColor)
             views.setTextColor(R.id.tvWidgetEmptyTitle, palette.textPrimary)
             views.setTextColor(R.id.tvWidgetEmptySubtitle, palette.textSecondary)
-            views.setOnClickPendingIntent(R.id.llWidgetEmpty, addPi)
         } else {
             views.setViewVisibility(R.id.llWidgetEmpty, View.GONE)
 
@@ -330,7 +377,8 @@ object CalendarWidgetRenderer {
         allEvents: List<CalendarEvent>,
         palette: WidgetPalette,
         markerStyle: WidgetMarkerStyle,
-        widthDp: Int
+        widthDp: Int,
+        selectedDate: SolarDate = today
     ): Bitmap {
         val rawDensity = context.resources.displayMetrics.density.coerceAtLeast(1f)
         val daysInMonth = VietnameseLunarCalendar.getSolarMonthDays(today.month, today.year)
@@ -338,34 +386,18 @@ object CalendarWidgetRenderer {
         val mondayOffset = ((firstJd % 7) + 7) % 7
         val rowCount = if (mondayOffset + daysInMonth > 35) 6 else 5
 
-        val baseHeightDp = 20f + rowCount * 36f + 4f
+        val baseHeightDp = rowCount * 34f
         val maxBytes = 550_000f
         val maxScaleForBudget = kotlin.math.sqrt(maxBytes / (4f * widthDp * baseHeightDp))
         val density = minOf(rawDensity, maxScaleForBudget, 1.85f).coerceAtLeast(1f)
 
         val widthPx = (widthDp * density).toInt().coerceAtLeast(140)
-        val headerHeight = 20f * density
-        val cellHeight = 36f * density
-        val heightPx = (headerHeight + rowCount * cellHeight + 4f * density).toInt().coerceAtLeast(100)
+        val cellHeight = 34f * density
+        val heightPx = (rowCount * cellHeight).toInt().coerceAtLeast(100)
         val cellWidth = widthPx / 7f
 
         val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-
-        val weekdayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = 10.5f * density
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
-        }
-        for (col in 0 until 7) {
-            weekdayPaint.color = if (col == 6) palette.sundayColor else palette.textSecondary
-            canvas.drawText(
-                WEEKDAYS[col],
-                col * cellWidth + cellWidth / 2f,
-                14f * density,
-                weekdayPaint
-            )
-        }
 
         val solarPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = 12f * density
@@ -380,9 +412,18 @@ object CalendarWidgetRenderer {
         val markerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
         }
-        val todayFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val selectedFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = palette.primaryColor
             style = Paint.Style.FILL
+        }
+        val todaySoftPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = palette.primarySoftColor
+            style = Paint.Style.FILL
+        }
+        val todayStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = palette.primaryColor
+            style = Paint.Style.STROKE
+            strokeWidth = 1.4f * density
         }
 
         val totalCells = rowCount * 7
@@ -395,6 +436,7 @@ object CalendarWidgetRenderer {
             val lunar = VietnameseLunarCalendar.solarToLunar(solar.day, solar.month, solar.year)
             val isCurrentMonth = solar.month == today.month && solar.year == today.year
             val isToday = solar == today
+            val isSelected = solar == selectedDate
 
             var hasLunar = false
             var hasSolar = false
@@ -406,51 +448,60 @@ object CalendarWidgetRenderer {
             }
 
             val cx = col * cellWidth + cellWidth / 2f
-            val top = headerHeight + row * cellHeight
+            val top = row * cellHeight
+            val rect = RectF(
+                cx - cellWidth * 0.4f,
+                top + 2f * density,
+                cx + cellWidth * 0.4f,
+                top + cellHeight - 2f * density
+            )
 
-            if (isToday) {
-                val rect = RectF(
-                    cx - cellWidth * 0.4f,
-                    top + 2f * density,
-                    cx + cellWidth * 0.4f,
-                    top + cellHeight - 2f * density
-                )
-                canvas.drawRoundRect(rect, 9f * density, 9f * density, todayFillPaint)
+            when {
+                isSelected -> {
+                    canvas.drawRoundRect(rect, 9f * density, 9f * density, selectedFillPaint)
+                }
+
+                isToday -> {
+                    canvas.drawRoundRect(rect, 9f * density, 9f * density, todaySoftPaint)
+                    canvas.drawRoundRect(rect, 9f * density, 9f * density, todayStrokePaint)
+                }
             }
 
             solarPaint.color = when {
-                isToday -> Color.WHITE
+                isSelected -> Color.WHITE
+                isToday -> palette.primaryColor
                 !isCurrentMonth -> ColorUtils.setAlphaComponent(palette.textMuted, 120)
                 col == 6 -> palette.sundayColor
                 else -> palette.textPrimary
             }
             lunarPaint.color = when {
-                isToday -> Color.argb(230, 255, 255, 255)
+                isSelected -> Color.argb(230, 255, 255, 255)
+                isToday -> palette.primaryColor
                 !isCurrentMonth -> ColorUtils.setAlphaComponent(palette.textMuted, 95)
                 lunar.day == 1 || lunar.day == 15 -> palette.lunarAccent
                 else -> palette.textSecondary
             }
 
-            canvas.drawText(solar.day.toString(), cx, top + 14.5f * density, solarPaint)
-            canvas.drawText(lunar.formatCellLabel(), cx, top + 24.5f * density, lunarPaint)
+            canvas.drawText(solar.day.toString(), cx, top + 13.5f * density, solarPaint)
+            canvas.drawText(lunar.formatCellLabel(), cx, top + 23f * density, lunarPaint)
 
             if (hasLunar || hasSolar) {
-                val markerY = top + 29.5f * density
+                val markerY = top + 28f * density
                 if (markerStyle == WidgetMarkerStyle.DOT) {
                     val radius = 2.1f * density
                     when {
                         hasLunar && hasSolar -> {
-                            markerPaint.color = if (isToday) Color.WHITE else palette.lunarAccent
+                            markerPaint.color = if (isSelected) Color.WHITE else palette.lunarAccent
                             canvas.drawCircle(cx - 3.2f * density, markerY, radius, markerPaint)
-                            markerPaint.color = if (isToday) Color.argb(220, 255, 255, 255) else palette.primaryColor
+                            markerPaint.color = if (isSelected) Color.argb(220, 255, 255, 255) else palette.primaryColor
                             canvas.drawCircle(cx + 3.2f * density, markerY, radius, markerPaint)
                         }
                         hasLunar -> {
-                            markerPaint.color = if (isToday) Color.WHITE else palette.lunarAccent
+                            markerPaint.color = if (isSelected) Color.WHITE else palette.lunarAccent
                             canvas.drawCircle(cx, markerY, radius, markerPaint)
                         }
                         else -> {
-                            markerPaint.color = if (isToday) Color.WHITE else palette.primaryColor
+                            markerPaint.color = if (isSelected) Color.WHITE else palette.primaryColor
                             canvas.drawCircle(cx, markerY, radius, markerPaint)
                         }
                     }
@@ -459,19 +510,19 @@ object CalendarWidgetRenderer {
                     when {
                         hasLunar && hasSolar -> {
                             val halfW = 7.5f * density
-                            markerPaint.color = if (isToday) Color.WHITE else palette.lunarAccent
+                            markerPaint.color = if (isSelected) Color.WHITE else palette.lunarAccent
                             canvas.drawRoundRect(RectF(cx - halfW, markerY - lineH / 2f, cx, markerY + lineH / 2f), lineH, lineH, markerPaint)
-                            markerPaint.color = if (isToday) Color.argb(215, 255, 255, 255) else palette.primaryColor
+                            markerPaint.color = if (isSelected) Color.argb(215, 255, 255, 255) else palette.primaryColor
                             canvas.drawRoundRect(RectF(cx, markerY - lineH / 2f, cx + halfW, markerY + lineH / 2f), lineH, lineH, markerPaint)
                         }
                         hasLunar -> {
                             val halfW = 7f * density
-                            markerPaint.color = if (isToday) Color.WHITE else palette.lunarAccent
+                            markerPaint.color = if (isSelected) Color.WHITE else palette.lunarAccent
                             canvas.drawRoundRect(RectF(cx - halfW, markerY - lineH / 2f, cx + halfW, markerY + lineH / 2f), lineH, lineH, markerPaint)
                         }
                         else -> {
                             val halfW = 7f * density
-                            markerPaint.color = if (isToday) Color.WHITE else palette.primaryColor
+                            markerPaint.color = if (isSelected) Color.WHITE else palette.primaryColor
                             canvas.drawRoundRect(RectF(cx - halfW, markerY - lineH / 2f, cx + halfW, markerY + lineH / 2f), lineH, lineH, markerPaint)
                         }
                     }
