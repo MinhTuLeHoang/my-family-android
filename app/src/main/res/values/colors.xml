@@ -20,6 +20,10 @@
     <color name="status_ok_soft">#E6F6EE</color>
     <color name="status_warn">#B4690E</color>
     <color name="status_warn_soft">#FEF3E2</color>
+    <color name="status_warn_strong">#7A4200</color>
+    <color name="status_warn_body">#4A3728</color>
+    <color name="status_warn_border">#D9A85B</color>
+    <color name="status_warn_action">#9A5200</color>
     <color name="status_error">#C62828</color>
 
     <!-- Pastel accent tints for feature tiles -->
