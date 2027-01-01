@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Red Santa hat body -->
+    <path
+        android:fillColor="#D32F2F"
+        android:pathData="M4,17C5,9 10,5 16,6.5C18.2,7 19.6,8.5 20,10.5L17,11C16.2,9.5 15,9 13.5,9C11,9 9.5,11.5 9,17Z" />
+    <!-- White pom-pom -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#E0E0E0"
+        android:strokeWidth="0.6"
+        android:pathData="M19.5,10.5a2.2,2.2 0 1,0 0.01,0z" />
+    <!-- White fluffy brim -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#E0E0E0"
+        android:strokeWidth="0.6"
+        android:pathData="M4,16h12a2,2 0 0,1 0,4H4a2,2 0 0,1 0,-4z" />
+</vector>

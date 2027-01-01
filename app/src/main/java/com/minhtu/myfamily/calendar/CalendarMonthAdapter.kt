@@ -21,7 +21,8 @@ data class CalendarDayCell(
     val isSelected: Boolean,
     val isSunday: Boolean,
     val hasLunarEvent: Boolean,
-    val hasSolarEvent: Boolean
+    val hasSolarEvent: Boolean,
+    val specialDay: SpecialDay? = null
 )
 
 class CalendarMonthAdapter(
@@ -53,6 +54,7 @@ class CalendarMonthAdapter(
         private val tvSolarDay: TextView = itemView.findViewById(R.id.tvSolarDay)
         private val tvLunarDay: TextView = itemView.findViewById(R.id.tvLunarDay)
         private val llEventDots: LinearLayout = itemView.findViewById(R.id.llEventDots)
+        private val ivSpecialDecor: android.widget.ImageView = itemView.findViewById(R.id.ivSpecialDecor)
 
         fun bind(
             cell: CalendarDayCell,
@@ -68,12 +70,22 @@ class CalendarMonthAdapter(
             val hintText = ContextCompat.getColor(ctx, R.color.text_hint)
             val errorText = ContextCompat.getColor(ctx, R.color.status_error)
             val lunarAccent = ContextCompat.getColor(ctx, R.color.tile_amber_fg)
+            val special = cell.specialDay
+
+            if (special != null) {
+                ivSpecialDecor.setImageResource(special.iconRes)
+                ivSpecialDecor.contentDescription = special.title
+                ivSpecialDecor.alpha = if (cell.isCurrentMonth || cell.isSelected) 1f else 0.45f
+                ivSpecialDecor.visibility = View.VISIBLE
+            } else {
+                ivSpecialDecor.visibility = View.GONE
+            }
 
             when {
                 cell.isSelected -> {
                     container.background = DesignSystem.roundedBox(
                         context = ctx,
-                        fillColor = theme.primaryColor,
+                        fillColor = special?.accentColor ?: theme.primaryColor,
                         cornerRadiusDp = 12f
                     )
                     tvSolarDay.setTextColor(Color.WHITE)
@@ -83,14 +95,32 @@ class CalendarMonthAdapter(
                 cell.isToday -> {
                     container.background = DesignSystem.roundedBox(
                         context = ctx,
-                        fillColor = theme.primarySoftColor,
-                        strokeColor = theme.primaryColor,
+                        fillColor = special?.softBgColor ?: theme.primarySoftColor,
+                        strokeColor = special?.accentColor ?: theme.primaryColor,
                         strokeWidthDp = 1.5f,
                         cornerRadiusDp = 12f
                     )
-                    tvSolarDay.setTextColor(theme.primaryColor)
+                    tvSolarDay.setTextColor(special?.accentColor ?: theme.primaryColor)
                     tvLunarDay.setTextColor(
-                        if (cell.lunar.day == 1 || cell.lunar.day == 15) theme.primaryColor else secondaryText
+                        if (cell.lunar.day == 1 || cell.lunar.day == 15) {
+                            special?.accentColor ?: theme.primaryColor
+                        } else {
+                            secondaryText
+                        }
+                    )
+                }
+
+                special != null && cell.isCurrentMonth -> {
+                    container.background = DesignSystem.roundedBox(
+                        context = ctx,
+                        fillColor = special.softBgColor,
+                        strokeColor = special.borderColor,
+                        strokeWidthDp = 1f,
+                        cornerRadiusDp = 12f
+                    )
+                    tvSolarDay.setTextColor(special.accentColor)
+                    tvLunarDay.setTextColor(
+                        if (cell.lunar.day == 1 || cell.lunar.day == 15) special.accentColor else secondaryText
                     )
                 }
 
