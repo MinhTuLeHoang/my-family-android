@@ -124,4 +124,86 @@ class TcbNotificationParserTest {
         assertEquals(2, summary.countOut)
         assertEquals(4_650_000L, summary.latestBalance)
     }
+
+    @Test
+    fun parse_realTcbScreenshot_amountInTitle() {
+        val tx = TcbNotificationParser.parse(
+            title = "+ VND 71,000",
+            text = "Tài khoản: 9029071966\nSố dư: VND 22,262,784\nMS00P00000001619749,LE THI THU,TRAN TAN LOC CHUYEN KHOAN-010127-07:57:46 7001ASCB02334SNM",
+            occurredAtMillis = 1_798_761_466_000L
+        )
+        assertNotNull(tx)
+        assertEquals(TcbDirection.IN, tx!!.direction)
+        assertEquals(71_000L, tx.amount)
+        assertEquals(22_262_784L, tx.balanceAfter)
+        assertEquals("9029071966", tx.accountHint)
+        assertEquals(
+            "MS00P00000001619749,LE THI THU,TRAN TAN LOC CHUYEN KHOAN-010127-07:57:46 7001ASCB02334SNM",
+            tx.content
+        )
+    }
+
+    @Test
+    fun parse_realTcbScreenshot_allInBodyWithLineBreaks() {
+        val tx = TcbNotificationParser.parse(
+            title = "Techcombank",
+            text = """
+                + VND 71,000
+                Tài khoản:
+                9029071966
+                Số dư: VND
+                22,262,784
+                MS00P00000001619749,LE THI
+                THU,TRAN TAN LOC
+                CHUYEN KHOAN-010127-07:57:46
+                7001ASCB02334SNM
+            """.trimIndent(),
+            occurredAtMillis = 1_798_761_466_000L
+        )
+        assertNotNull(tx)
+        assertEquals(TcbDirection.IN, tx!!.direction)
+        assertEquals(71_000L, tx.amount)
+        assertEquals(22_262_784L, tx.balanceAfter)
+        assertEquals("9029071966", tx.accountHint)
+        assertEquals(
+            "MS00P00000001619749,LE THI THU,TRAN TAN LOC CHUYEN KHOAN-010127-07:57:46 7001ASCB02334SNM",
+            tx.content
+        )
+    }
+
+    @Test
+    fun parse_realTcbFormat_outgoingTransfer() {
+        val tx = TcbNotificationParser.parse(
+            title = "- VND 250,000",
+            text = "Tài khoản: 9029071966\nSố dư: VND 22,012,784\nTHANH TOAN QR CUA HANG ABC-010127-08:15:10",
+            occurredAtMillis = 1_798_762_510_000L
+        )
+        assertNotNull(tx)
+        assertEquals(TcbDirection.OUT, tx!!.direction)
+        assertEquals(250_000L, tx.amount)
+        assertEquals(22_012_784L, tx.balanceAfter)
+        assertEquals("9029071966", tx.accountHint)
+        assertEquals("THANH TOAN QR CUA HANG ABC-010127-08:15:10", tx.content)
+    }
+
+    @Test
+    fun parse_ignoresHyphenatedDateOrReferenceCodesWithoutSignedAmount() {
+        val tx = TcbNotificationParser.parse(
+            title = "Techcombank",
+            text = "Tài khoản: 9029071966\nCHUYEN KHOAN-010127-07:57:46 7001ASCB02334SNM"
+        )
+        assertNull(tx)
+    }
+
+    @Test
+    fun parse_prefersCurrencyTaggedAmountOverPlainSignedNumber() {
+        val tx = TcbNotificationParser.parse(
+            title = "Techcombank",
+            text = "Ref +12345\n+ VND 71,000\nTài khoản: 9029071966\nSố dư: VND 22,262,784\nTest chuyen tien"
+        )
+        assertNotNull(tx)
+        assertEquals(TcbDirection.IN, tx!!.direction)
+        assertEquals(71_000L, tx.amount)
+        assertEquals(22_262_784L, tx.balanceAfter)
+    }
 }

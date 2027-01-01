@@ -13,11 +13,11 @@ import java.util.Locale
 object TcbNotificationParser {
 
     private val SIGNED_AMOUNT_REGEX = Regex(
-        """([+-])\s*([\d.,]+)\s*(?:VND|VNĐ|đ|₫)?""",
+        """(?<![A-Za-z0-9])([+-])\s*((?:VND|VNĐ|đ|₫)\s*)?([\d.,]+)(\s*(?:VND|VNĐ|đ|₫))?""",
         RegexOption.IGNORE_CASE
     )
     private val BALANCE_REGEX = Regex(
-        """\b(?:SD|Số dư|So du)[:\s]*([\d.,]+)\s*(?:VND|VNĐ|đ|₫)?""",
+        """\b(?:SD|Số dư|So du)[:\s]*(?:(?:VND|VNĐ|đ|₫)\s*)?([\d.,]+)(?:\s*(?:VND|VNĐ|đ|₫))?""",
         RegexOption.IGNORE_CASE
     )
     private val ACCOUNT_REGEX = Regex(
@@ -28,6 +28,7 @@ object TcbNotificationParser {
         """\b(?:ND|Nội dung|Noi dung)[:\s]+(.+)""",
         setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
     )
+    private val WHITESPACE_REGEX = Regex("""\s+""")
     private val IGNORED_KEYWORDS = listOf(
         "otp",
         "mã xác thực",
@@ -73,29 +74,34 @@ object TcbNotificationParser {
             return null
         }
 
-        val amountMatch = SIGNED_AMOUNT_REGEX.findAll(combined)
-            .firstOrNull { match ->
-                val rawNum = match.groupValues[2]
-                parseAmount(rawNum) > 0L
-            } ?: return null
+        val validAmountMatches = SIGNED_AMOUNT_REGEX.findAll(combined)
+            .filter { match -> parseAmount(match.groupValues[3]) > 0L }
+            .toList()
+        val amountMatch = validAmountMatches
+            .firstOrNull { match -> match.groupValues[2].isNotBlank() || match.groupValues[4].isNotBlank() }
+            ?: validAmountMatches.firstOrNull()
+            ?: return null
 
         val direction = if (amountMatch.groupValues[1] == "+") TcbDirection.IN else TcbDirection.OUT
-        val amount = parseAmount(amountMatch.groupValues[2])
+        val amount = parseAmount(amountMatch.groupValues[3])
         if (amount <= 0L) return null
 
-        val balanceAfter = BALANCE_REGEX.find(combined)?.groupValues?.getOrNull(1)
+        val balanceMatch = BALANCE_REGEX.find(combined)
+        val balanceAfter = balanceMatch?.groupValues?.getOrNull(1)
             ?.let { parseAmount(it) }
             ?.takeIf { it >= 0L }
 
-        val accountHint = ACCOUNT_REGEX.find(combined)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+        val accountMatch = ACCOUNT_REGEX.find(combined)
+        val accountHint = accountMatch?.groupValues?.getOrNull(1)?.trim().orEmpty()
 
-        val extractedContent = CONTENT_REGEX.find(combined)?.groupValues?.getOrNull(1)
-            ?.lineSequence()
-            ?.firstOrNull { it.isNotBlank() }
-            ?.trim()
-            ?.trimEnd('.')
-            .orEmpty()
-            .ifBlank { primaryBody.ifBlank { title.orEmpty().trim() } }
+        val extractedContent = extractContent(
+            primaryBody = primaryBody,
+            combined = combined,
+            title = title,
+            amountToken = amountMatch.value,
+            accountToken = accountMatch?.value,
+            balanceToken = balanceMatch?.value
+        )
 
         val id = buildDedupId(direction, amount, balanceAfter, extractedContent, occurredAtMillis)
         return TcbTransaction(
@@ -160,6 +166,37 @@ object TcbNotificationParser {
             countOut = countOut,
             latestBalance = latestBalance
         )
+    }
+
+    private fun extractContent(
+        primaryBody: String,
+        combined: String,
+        title: String?,
+        amountToken: String,
+        accountToken: String?,
+        balanceToken: String?
+    ): String {
+        val explicit = CONTENT_REGEX.find(combined)?.groupValues?.getOrNull(1)
+            ?.lineSequence()
+            ?.firstOrNull { it.isNotBlank() }
+            ?.trim()
+            ?.trimEnd('.')
+        if (!explicit.isNullOrBlank()) return explicit
+
+        var remainder = primaryBody
+        if (amountToken.isNotBlank()) {
+            remainder = remainder.replaceFirst(amountToken, " ")
+        }
+        if (!accountToken.isNullOrBlank()) {
+            remainder = remainder.replaceFirst(accountToken, " ")
+        }
+        if (!balanceToken.isNullOrBlank()) {
+            remainder = remainder.replaceFirst(balanceToken, " ")
+        }
+        val cleaned = remainder
+            .replace(WHITESPACE_REGEX, " ")
+            .trim(' ', '.', '-', ':', ',', ';', '|')
+        return cleaned.ifBlank { primaryBody.ifBlank { title.orEmpty().trim() } }
     }
 
     private fun buildDedupId(
