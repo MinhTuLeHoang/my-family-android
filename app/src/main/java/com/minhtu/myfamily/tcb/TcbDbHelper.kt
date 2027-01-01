@@ -4,7 +4,6 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
-import java.util.Calendar
 
 class TcbDbHelper(context: Context) :
     SQLiteOpenHelper(context, DB_NAME, null, DB_VERSION) {
@@ -82,15 +81,22 @@ class TcbDbHelper(context: Context) :
         return rowId != -1L
     }
 
-    fun getByPeriod(period: TcbFilterPeriod): List<TcbTransaction> {
-        val minMillis = when (period) {
-            TcbFilterPeriod.TODAY -> startOfTodayMillis()
-            TcbFilterPeriod.THIS_MONTH -> startOfMonthMillis()
-            TcbFilterPeriod.ALL -> 0L
+    fun getByRange(range: TcbDateRange): List<TcbTransaction> {
+        val clauses = mutableListOf<String>()
+        val args = mutableListOf<String>()
+        if (range.fromMillis > 0L) {
+            val op = if (range.fromExclusive) ">" else ">="
+            clauses.add("$COL_OCCURRED_AT $op ?")
+            args.add(range.fromMillis.toString())
         }
+        if (range.toMillis > 0L) {
+            clauses.add("$COL_OCCURRED_AT <= ?")
+            args.add(range.toMillis.toString())
+        }
+        val selection = if (clauses.isNotEmpty()) clauses.joinToString(" AND ") else null
+        val selectionArgs = if (args.isNotEmpty()) args.toTypedArray() else null
+
         val results = mutableListOf<TcbTransaction>()
-        val selection = if (minMillis > 0L) "$COL_OCCURRED_AT >= ?" else null
-        val selectionArgs = if (minMillis > 0L) arrayOf(minMillis.toString()) else null
         readableDatabase.query(
             TABLE_TRANSACTIONS,
             null,
@@ -138,24 +144,5 @@ class TcbDbHelper(context: Context) :
 
     fun deleteAll() {
         writableDatabase.delete(TABLE_TRANSACTIONS, null, null)
-    }
-
-    private fun startOfTodayMillis(): Long {
-        return Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
-    }
-
-    private fun startOfMonthMillis(): Long {
-        return Calendar.getInstance().apply {
-            set(Calendar.DAY_OF_MONTH, 1)
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
     }
 }

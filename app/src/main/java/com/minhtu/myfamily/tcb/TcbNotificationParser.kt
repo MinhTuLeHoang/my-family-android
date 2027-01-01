@@ -140,6 +140,53 @@ object TcbNotificationParser {
         return SimpleDateFormat("dd/MM/yyyy • HH:mm", Locale("vi", "VN")).format(Date(millis))
     }
 
+    /**
+     * Resolves the effective query window for the selected summary mode.
+     * In CUSTOM mode, defaults to (checkpointMillis, now] where checkpointMillis is the
+     * last confirmed summary time (exclusive so boundary transactions are not double-counted).
+     */
+    fun resolveRange(
+        period: TcbFilterPeriod,
+        checkpointMillis: Long,
+        customFromMillis: Long?,
+        customToMillis: Long?,
+        nowMillis: Long = System.currentTimeMillis()
+    ): TcbDateRange {
+        return when (period) {
+            TcbFilterPeriod.CUSTOM -> {
+                val usingCheckpoint = customFromMillis == null && checkpointMillis > 0L
+                val from = (customFromMillis ?: checkpointMillis).coerceAtLeast(0L)
+                val to = customToMillis ?: nowMillis
+                TcbDateRange(
+                    fromMillis = from,
+                    toMillis = if (from > 0L && to < from) from else to,
+                    fromExclusive = usingCheckpoint
+                )
+            }
+            TcbFilterPeriod.TODAY -> {
+                val start = java.util.Calendar.getInstance().apply {
+                    timeInMillis = nowMillis
+                    set(java.util.Calendar.HOUR_OF_DAY, 0)
+                    set(java.util.Calendar.MINUTE, 0)
+                    set(java.util.Calendar.SECOND, 0)
+                    set(java.util.Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                TcbDateRange(fromMillis = start, toMillis = nowMillis, fromExclusive = false)
+            }
+            TcbFilterPeriod.THIS_MONTH -> {
+                val start = java.util.Calendar.getInstance().apply {
+                    timeInMillis = nowMillis
+                    set(java.util.Calendar.DAY_OF_MONTH, 1)
+                    set(java.util.Calendar.HOUR_OF_DAY, 0)
+                    set(java.util.Calendar.MINUTE, 0)
+                    set(java.util.Calendar.SECOND, 0)
+                    set(java.util.Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                TcbDateRange(fromMillis = start, toMillis = nowMillis, fromExclusive = false)
+            }
+        }
+    }
+
     fun computeSummary(transactions: List<TcbTransaction>): TcbPeriodSummary {
         var totalIn = 0L
         var totalOut = 0L

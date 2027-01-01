@@ -206,4 +206,72 @@ class TcbNotificationParserTest {
         assertEquals(71_000L, tx.amount)
         assertEquals(22_262_784L, tx.balanceAfter)
     }
+
+    @Test
+    fun resolveRange_customDefaultsToExclusiveCheckpointToNow() {
+        val checkpoint = 1_798_700_000_000L
+        val now = 1_798_760_000_000L
+        val range = TcbNotificationParser.resolveRange(
+            period = TcbFilterPeriod.CUSTOM,
+            checkpointMillis = checkpoint,
+            customFromMillis = null,
+            customToMillis = null,
+            nowMillis = now
+        )
+        assertEquals(checkpoint, range.fromMillis)
+        assertEquals(now, range.toMillis)
+        assertTrue(range.fromExclusive)
+    }
+
+    @Test
+    fun resolveRange_customWithoutCheckpointStartsFromBeginningInclusive() {
+        val now = 1_798_760_000_000L
+        val range = TcbNotificationParser.resolveRange(
+            period = TcbFilterPeriod.CUSTOM,
+            checkpointMillis = 0L,
+            customFromMillis = null,
+            customToMillis = null,
+            nowMillis = now
+        )
+        assertEquals(0L, range.fromMillis)
+        assertEquals(now, range.toMillis)
+        assertFalse(range.fromExclusive)
+    }
+
+    @Test
+    fun resolveRange_customExplicitFromAndToAreInclusiveAndClamped() {
+        val customFrom = 1_798_750_000_000L
+        val earlierTo = 1_798_740_000_000L
+        val range = TcbNotificationParser.resolveRange(
+            period = TcbFilterPeriod.CUSTOM,
+            checkpointMillis = 1_798_700_000_000L,
+            customFromMillis = customFrom,
+            customToMillis = earlierTo,
+            nowMillis = 1_798_760_000_000L
+        )
+        assertEquals(customFrom, range.fromMillis)
+        assertEquals(customFrom, range.toMillis)
+        assertFalse(range.fromExclusive)
+    }
+
+    @Test
+    fun resolveRange_todayStartsAtMidnightAndEndsNow() {
+        val cal = java.util.Calendar.getInstance().apply {
+            set(2027, java.util.Calendar.JANUARY, 1, 14, 30, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+        val now = cal.timeInMillis
+        val range = TcbNotificationParser.resolveRange(
+            period = TcbFilterPeriod.TODAY,
+            checkpointMillis = 0L,
+            customFromMillis = null,
+            customToMillis = null,
+            nowMillis = now
+        )
+        val startCal = java.util.Calendar.getInstance().apply { timeInMillis = range.fromMillis }
+        assertEquals(0, startCal.get(java.util.Calendar.HOUR_OF_DAY))
+        assertEquals(0, startCal.get(java.util.Calendar.MINUTE))
+        assertEquals(now, range.toMillis)
+        assertFalse(range.fromExclusive)
+    }
 }

@@ -1,10 +1,13 @@
 package com.minhtu.myfamily.tcb
 
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
@@ -24,8 +27,6 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.minhtu.myfamily.R
@@ -35,15 +36,16 @@ import com.minhtu.myfamily.theme.AppTheme
 import com.minhtu.myfamily.theme.ThemeManager
 import com.minhtu.myfamily.ui.design.DesignSystem
 import com.minhtu.myfamily.ui.design.DsSegmentedToggle
+import com.minhtu.myfamily.ui.design.DsTopBar
 import com.minhtu.myfamily.ui.navigation.AppNavigator
+import java.util.Calendar
 
 class TcbSummaryActivity : AppCompatActivity() {
 
     private lateinit var activeTheme: AppTheme
     private lateinit var db: TcbDbHelper
-    private lateinit var adapter: TcbTransactionAdapter
 
-    private lateinit var topBar: com.minhtu.myfamily.ui.design.DsTopBar
+    private lateinit var topBar: DsTopBar
     private lateinit var cardPermission: View
     private lateinit var tvPermissionStatus: TextView
     private lateinit var btnGrantPermission: MaterialButton
@@ -52,17 +54,26 @@ class TcbSummaryActivity : AppCompatActivity() {
     private lateinit var tvSourceAppPackage: TextView
     private lateinit var btnSelectSourceApp: MaterialButton
     private lateinit var togglePeriod: DsSegmentedToggle
+    private lateinit var llCustomRange: View
+    private lateinit var rowFromTime: View
+    private lateinit var rowToTime: View
+    private lateinit var tvFromValue: TextView
+    private lateinit var tvFromAction: TextView
+    private lateinit var tvToValue: TextView
+    private lateinit var tvToAction: TextView
+    private lateinit var btnResetRange: MaterialButton
+    private lateinit var tvActiveRangeCaption: TextView
     private lateinit var tvNetAmount: TextView
     private lateinit var tvTotalIn: TextView
     private lateinit var tvTotalOut: TextView
     private lateinit var tvCountSummary: TextView
     private lateinit var tvLatestBalance: TextView
-    private lateinit var btnClearHistory: MaterialButton
-    private lateinit var rvTransactions: RecyclerView
-    private lateinit var llEmptyState: View
-    private lateinit var tvEmptyHint: TextView
+    private lateinit var tvLastCheckpoint: TextView
+    private lateinit var btnConfirmSummary: MaterialButton
 
-    private var currentPeriod: TcbFilterPeriod = TcbFilterPeriod.THIS_MONTH
+    private var currentPeriod: TcbFilterPeriod = TcbFilterPeriod.CUSTOM
+    private var customFromMillis: Long? = null
+    private var customToMillis: Long? = null
 
     private val transactionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -117,27 +128,36 @@ class TcbSummaryActivity : AppCompatActivity() {
         tvSourceAppPackage = findViewById(R.id.tvSourceAppPackage)
         btnSelectSourceApp = findViewById(R.id.btnSelectSourceApp)
         togglePeriod = findViewById(R.id.togglePeriod)
+        llCustomRange = findViewById(R.id.llCustomRange)
+        rowFromTime = findViewById(R.id.rowFromTime)
+        rowToTime = findViewById(R.id.rowToTime)
+        tvFromValue = findViewById(R.id.tvFromValue)
+        tvFromAction = findViewById(R.id.tvFromAction)
+        tvToValue = findViewById(R.id.tvToValue)
+        tvToAction = findViewById(R.id.tvToAction)
+        btnResetRange = findViewById(R.id.btnResetRange)
+        tvActiveRangeCaption = findViewById(R.id.tvActiveRangeCaption)
         tvNetAmount = findViewById(R.id.tvNetAmount)
         tvTotalIn = findViewById(R.id.tvTotalIn)
         tvTotalOut = findViewById(R.id.tvTotalOut)
         tvCountSummary = findViewById(R.id.tvCountSummary)
         tvLatestBalance = findViewById(R.id.tvLatestBalance)
-        btnClearHistory = findViewById(R.id.btnClearHistory)
-        rvTransactions = findViewById(R.id.rvTransactions)
-        llEmptyState = findViewById(R.id.llEmptyState)
-        tvEmptyHint = findViewById(R.id.tvEmptyHint)
+        tvLastCheckpoint = findViewById(R.id.tvLastCheckpoint)
+        btnConfirmSummary = findViewById(R.id.btnConfirmSummary)
 
         togglePeriod.applyTheme(activeTheme)
-        togglePeriod.setOptions(listOf("Hôm nay", "Tháng này", "Tất cả"), 1)
-        DesignSystem.styleTonalButton(btnGrantPermission, activeTheme)
-        DesignSystem.styleTonalButton(btnSelectSourceApp, activeTheme)
-        DesignSystem.styleOutlinedButton(btnClearHistory, activeTheme)
+        togglePeriod.setOptions(listOf("Tùy chỉnh", "Hôm nay", "Tháng này"), 0)
 
-        adapter = TcbTransactionAdapter(activeTheme) { tx ->
-            confirmDeleteTransaction(tx)
-        }
-        rvTransactions.layoutManager = LinearLayoutManager(this)
-        rvTransactions.adapter = adapter
+        DesignSystem.styleTonalButton(btnSelectSourceApp, activeTheme)
+        DesignSystem.applyNestedCard(rowFromTime, activeTheme, cornerRadiusDp = 14f)
+        DesignSystem.applyNestedCard(rowToTime, activeTheme, cornerRadiusDp = 14f)
+        tvFromAction.setTextColor(activeTheme.primaryColor)
+        tvToAction.setTextColor(activeTheme.primaryColor)
+        btnResetRange.setTextColor(activeTheme.primaryColor)
+
+        btnConfirmSummary.backgroundTintList = ColorStateList.valueOf(activeTheme.primaryColor)
+        btnConfirmSummary.setTextColor(ContextCompat.getColor(this, android.R.color.white))
+        btnConfirmSummary.rippleColor = ColorStateList.valueOf(ContextCompat.getColor(this, android.R.color.white)).withAlpha(48)
     }
 
     private fun setupListeners() {
@@ -159,16 +179,82 @@ class TcbSummaryActivity : AppCompatActivity() {
 
         togglePeriod.onOptionSelected = { idx ->
             currentPeriod = when (idx) {
-                0 -> TcbFilterPeriod.TODAY
-                1 -> TcbFilterPeriod.THIS_MONTH
-                else -> TcbFilterPeriod.ALL
+                0 -> TcbFilterPeriod.CUSTOM
+                1 -> TcbFilterPeriod.TODAY
+                else -> TcbFilterPeriod.THIS_MONTH
             }
             refreshData()
         }
 
-        btnClearHistory.setOnClickListener {
-            confirmClearAll()
+        rowFromTime.setOnClickListener {
+            val checkpoint = TcbPreferences.getLastSummaryCheckpointMillis(this)
+            val initial = customFromMillis ?: checkpoint.takeIf { it > 0L } ?: System.currentTimeMillis()
+            pickDateTime(initial) { pickedMillis ->
+                customFromMillis = pickedMillis
+                if (customToMillis != null && customToMillis!! < pickedMillis) {
+                    customToMillis = pickedMillis
+                }
+                refreshData()
+            }
         }
+
+        rowToTime.setOnClickListener {
+            val initial = customToMillis ?: System.currentTimeMillis()
+            pickDateTime(initial) { pickedMillis ->
+                val checkpoint = TcbPreferences.getLastSummaryCheckpointMillis(this)
+                val effectiveFrom = customFromMillis ?: checkpoint
+                if (effectiveFrom > 0L && pickedMillis < effectiveFrom) {
+                    Toast.makeText(
+                        this,
+                        "Mốc kết thúc phải sau hoặc bằng mốc bắt đầu.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    return@pickDateTime
+                }
+                customToMillis = pickedMillis
+                refreshData()
+            }
+        }
+
+        btnResetRange.setOnClickListener {
+            customFromMillis = null
+            customToMillis = null
+            refreshData()
+        }
+
+        btnConfirmSummary.setOnClickListener {
+            confirmSummaryCheckpoint()
+        }
+    }
+
+    private fun pickDateTime(initialMillis: Long, onPicked: (Long) -> Unit) {
+        val cal = Calendar.getInstance().apply { timeInMillis = initialMillis }
+        DatePickerDialog(
+            this,
+            { _, year, month, dayOfMonth ->
+                TimePickerDialog(
+                    this,
+                    { _, hourOfDay, minute ->
+                        val selected = Calendar.getInstance().apply {
+                            set(Calendar.YEAR, year)
+                            set(Calendar.MONTH, month)
+                            set(Calendar.DAY_OF_MONTH, dayOfMonth)
+                            set(Calendar.HOUR_OF_DAY, hourOfDay)
+                            set(Calendar.MINUTE, minute)
+                            set(Calendar.SECOND, 0)
+                            set(Calendar.MILLISECOND, 0)
+                        }.timeInMillis
+                        onPicked(selected)
+                    },
+                    cal.get(Calendar.HOUR_OF_DAY),
+                    cal.get(Calendar.MINUTE),
+                    true
+                ).show()
+            },
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH),
+            cal.get(Calendar.DAY_OF_MONTH)
+        ).show()
     }
 
     private fun refreshPermissionUi() {
@@ -187,28 +273,140 @@ class TcbSummaryActivity : AppCompatActivity() {
                 ivSourceAppIcon.setImageDrawable(appIcon)
             } else {
                 ivSourceAppIcon.setImageResource(R.drawable.ic_wallet)
-                ivSourceAppIcon.imageTintList = android.content.res.ColorStateList.valueOf(activeTheme.primaryColor)
+                ivSourceAppIcon.imageTintList = ColorStateList.valueOf(activeTheme.primaryColor)
             }
         } else {
             tvSourceAppName.text = "Chưa chọn ứng dụng"
             tvSourceAppPackage.visibility = View.GONE
             btnSelectSourceApp.text = "Chọn"
             ivSourceAppIcon.setImageResource(R.drawable.ic_wallet)
-            ivSourceAppIcon.imageTintList = android.content.res.ColorStateList.valueOf(activeTheme.primaryColor)
+            ivSourceAppIcon.imageTintList = ColorStateList.valueOf(activeTheme.primaryColor)
         }
 
         if (granted) {
             cardPermission.visibility = View.GONE
-            tvEmptyHint.text = if (selectedPkg == null) {
-                "Hãy chọn ứng dụng ngân hàng ở khung phía trên để bắt đầu theo dõi thông báo."
-            } else {
-                "Đang lắng nghe thông báo mới từ ${selectedLabel ?: selectedPkg}. Khi có biến động số dư, giao dịch sẽ tự động hiện ở đây."
-            }
         } else {
             cardPermission.visibility = View.VISIBLE
             tvPermissionStatus.text = "Cần cấp quyền đọc thông báo để ứng dụng tự ghi nhận biến động số dư."
-            tvEmptyHint.text = "Hãy cấp quyền đọc thông báo và chọn ứng dụng ngân hàng ở phía trên để bắt đầu."
         }
+    }
+
+    private fun refreshData() {
+        val now = System.currentTimeMillis()
+        val checkpoint = TcbPreferences.getLastSummaryCheckpointMillis(this)
+        val range = TcbNotificationParser.resolveRange(
+            period = currentPeriod,
+            checkpointMillis = checkpoint,
+            customFromMillis = customFromMillis,
+            customToMillis = customToMillis,
+            nowMillis = now
+        )
+        val items = db.getByRange(range)
+        val summary = TcbNotificationParser.computeSummary(items)
+
+        topBar.badgeText = "${items.size} giao dịch"
+
+        if (currentPeriod == TcbFilterPeriod.CUSTOM) {
+            llCustomRange.visibility = View.VISIBLE
+            tvActiveRangeCaption.visibility = View.GONE
+            tvFromValue.text = when {
+                customFromMillis != null -> TcbNotificationParser.formatDateTime(customFromMillis!!)
+                checkpoint > 0L -> "Mốc cũ: ${TcbNotificationParser.formatDateTime(checkpoint)}"
+                else -> "Từ đầu (chưa có mốc cũ)"
+            }
+            tvToValue.text = if (customToMillis != null) {
+                TcbNotificationParser.formatDateTime(customToMillis!!)
+            } else {
+                "Hiện tại"
+            }
+            btnResetRange.visibility = if (customFromMillis != null || customToMillis != null) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
+        } else {
+            llCustomRange.visibility = View.GONE
+            tvActiveRangeCaption.visibility = View.VISIBLE
+            val fromLabel = TcbNotificationParser.formatDateTime(range.fromMillis)
+            tvActiveRangeCaption.text = "Đang tính từ $fromLabel đến hiện tại"
+        }
+
+        val netPrefix = if (summary.net > 0L) "+" else ""
+        tvNetAmount.text = "$netPrefix${TcbNotificationParser.formatCurrency(summary.net)}"
+        tvNetAmount.setTextColor(
+            ContextCompat.getColor(
+                this,
+                when {
+                    summary.net > 0L -> R.color.status_ok
+                    summary.net < 0L -> R.color.status_error
+                    else -> R.color.text_primary
+                }
+            )
+        )
+        tvTotalIn.text = "+${TcbNotificationParser.formatCurrency(summary.totalIn)}"
+        tvTotalOut.text = "-${TcbNotificationParser.formatCurrency(summary.totalOut)}"
+        tvCountSummary.text = "${summary.countIn} khoản vào • ${summary.countOut} khoản ra"
+
+        if (summary.latestBalance != null) {
+            tvLatestBalance.visibility = View.VISIBLE
+            tvLatestBalance.text = "Số dư gần nhất: ${TcbNotificationParser.formatCurrency(summary.latestBalance)}"
+        } else {
+            tvLatestBalance.visibility = View.GONE
+        }
+
+        tvLastCheckpoint.text = if (checkpoint > 0L) {
+            "Lần tổng kết cuối: ${TcbNotificationParser.formatDateTime(checkpoint)}"
+        } else {
+            "Chưa có lần tổng kết nào"
+        }
+    }
+
+    private fun confirmSummaryCheckpoint() {
+        val now = System.currentTimeMillis()
+        val checkpoint = TcbPreferences.getLastSummaryCheckpointMillis(this)
+        val range = TcbNotificationParser.resolveRange(
+            period = currentPeriod,
+            checkpointMillis = checkpoint,
+            customFromMillis = customFromMillis,
+            customToMillis = customToMillis,
+            nowMillis = now
+        )
+        val summary = TcbNotificationParser.computeSummary(db.getByRange(range))
+        val newCheckpoint = if (currentPeriod == TcbFilterPeriod.CUSTOM && customToMillis != null) {
+            customToMillis!!
+        } else {
+            now
+        }
+        val fromText = if (range.fromMillis > 0L) {
+            TcbNotificationParser.formatDateTime(range.fromMillis)
+        } else {
+            "Từ đầu"
+        }
+        val toText = TcbNotificationParser.formatDateTime(newCheckpoint)
+        val netPrefix = if (summary.net > 0L) "+" else ""
+
+        AlertDialog.Builder(this)
+            .setTitle("Xác nhận tổng kết xong?")
+            .setMessage(
+                "Khoảng thời gian: $fromText → $toText\n" +
+                    "Chênh lệch: $netPrefix${TcbNotificationParser.formatCurrency(summary.net)}\n" +
+                    "Tiền vào: +${TcbNotificationParser.formatCurrency(summary.totalIn)} • " +
+                    "Tiền ra: -${TcbNotificationParser.formatCurrency(summary.totalOut)}\n\n" +
+                    "Mốc cũ sẽ được cập nhật thành $toText cho lần tổng kết tiếp theo."
+            )
+            .setNegativeButton("Hủy", null)
+            .setPositiveButton("Xác nhận") { _, _ ->
+                TcbPreferences.setLastSummaryCheckpointMillis(this, newCheckpoint)
+                customFromMillis = null
+                customToMillis = null
+                if (currentPeriod != TcbFilterPeriod.CUSTOM) {
+                    currentPeriod = TcbFilterPeriod.CUSTOM
+                    togglePeriod.setOptions(listOf("Tùy chỉnh", "Hôm nay", "Tháng này"), 0)
+                }
+                refreshData()
+                Toast.makeText(this, "Đã lưu mốc tổng kết mới.", Toast.LENGTH_SHORT).show()
+            }
+            .show()
     }
 
     private data class InstalledAppItem(
@@ -432,43 +630,6 @@ class TcbSummaryActivity : AppCompatActivity() {
             ?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
     }
 
-    private fun refreshData() {
-        val items = db.getByPeriod(currentPeriod)
-        val summary = TcbNotificationParser.computeSummary(items)
-
-        topBar.badgeText = "${items.size} giao dịch"
-        val netPrefix = when {
-            summary.net > 0L -> "+"
-            else -> ""
-        }
-        tvNetAmount.text = "$netPrefix${TcbNotificationParser.formatCurrency(summary.net)}"
-        tvNetAmount.setTextColor(
-            ContextCompat.getColor(
-                this,
-                when {
-                    summary.net > 0L -> R.color.status_ok
-                    summary.net < 0L -> R.color.status_error
-                    else -> R.color.text_primary
-                }
-            )
-        )
-        tvTotalIn.text = "+${TcbNotificationParser.formatCurrency(summary.totalIn)}"
-        tvTotalOut.text = "-${TcbNotificationParser.formatCurrency(summary.totalOut)}"
-        tvCountSummary.text = "${summary.countIn} khoản vào • ${summary.countOut} khoản ra"
-
-        if (summary.latestBalance != null) {
-            tvLatestBalance.visibility = View.VISIBLE
-            tvLatestBalance.text = "Số dư gần nhất: ${TcbNotificationParser.formatCurrency(summary.latestBalance)}"
-        } else {
-            tvLatestBalance.visibility = View.GONE
-        }
-
-        btnClearHistory.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
-        adapter.submit(items)
-        llEmptyState.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
-        rvTransactions.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
-    }
-
     private fun openNotificationListenerSettings() {
         runCatching {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
@@ -479,31 +640,5 @@ class TcbSummaryActivity : AppCompatActivity() {
                 Toast.LENGTH_SHORT
             ).show()
         }
-    }
-
-    private fun confirmDeleteTransaction(tx: TcbTransaction) {
-        AlertDialog.Builder(this)
-            .setTitle("Xóa giao dịch này?")
-            .setMessage(
-                "${TcbNotificationParser.formatSignedCurrency(tx.direction, tx.amount)}\n${tx.content}"
-            )
-            .setNegativeButton("Hủy", null)
-            .setPositiveButton("Xóa") { _, _ ->
-                db.deleteById(tx.id)
-                refreshData()
-            }
-            .show()
-    }
-
-    private fun confirmClearAll() {
-        AlertDialog.Builder(this)
-            .setTitle("Xóa toàn bộ lịch sử?")
-            .setMessage("Toàn bộ giao dịch đã ghi nhận trên thiết bị sẽ bị xóa. Hành động này không thể hoàn tác.")
-            .setNegativeButton("Hủy", null)
-            .setPositiveButton("Xóa hết") { _, _ ->
-                db.deleteAll()
-                refreshData()
-            }
-            .show()
     }
 }

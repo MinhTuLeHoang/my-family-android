@@ -6,10 +6,16 @@ enum class TcbDirection {
 }
 
 enum class TcbFilterPeriod {
+    CUSTOM,
     TODAY,
-    THIS_MONTH,
-    ALL
+    THIS_MONTH
 }
+
+data class TcbDateRange(
+    val fromMillis: Long,
+    val toMillis: Long,
+    val fromExclusive: Boolean = false
+)
 
 data class TcbTransaction(
     val id: String,
