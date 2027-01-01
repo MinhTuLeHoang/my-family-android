@@ -594,6 +594,11 @@ class TcbSummaryActivity : AppCompatActivity() {
             notes.add("Đã gồm $totalInferredCount giao dịch bù từ chênh lệch số dư còn lại")
         }
         val extraNote = if (notes.isNotEmpty()) "\n(${notes.joinToString(" • ")})" else ""
+        val pendingWarning = if (summary.withdrawalPendingTotal > 0L) {
+            "\n\nLưu ý: còn ${TcbNotificationParser.formatCurrency(summary.withdrawalPendingTotal)} rút tiền chờ khớp do chưa có giao dịch mới. Nên đợi giao dịch tiếp theo về rồi hãy chốt mốc."
+        } else {
+            ""
+        }
 
         AlertDialog.Builder(this)
             .setTitle("Xác nhận tổng kết xong?")
@@ -601,7 +606,7 @@ class TcbSummaryActivity : AppCompatActivity() {
                 "Khoảng thời gian: $fromText → $toText\n" +
                     "Chênh lệch: $netPrefix${TcbNotificationParser.formatCurrency(summary.net)}\n" +
                     "Tiền vào: +${TcbNotificationParser.formatCurrency(summary.totalIn)} • " +
-                    "Tiền ra: -${TcbNotificationParser.formatCurrency(summary.totalOut)}$extraNote\n\n" +
+                    "Tiền ra: -${TcbNotificationParser.formatCurrency(summary.totalOut)}$extraNote$pendingWarning\n\n" +
                     "Mốc cũ sẽ được cập nhật thành $toText cho lần tổng kết tiếp theo."
             )
             .setNegativeButton("Hủy", null)

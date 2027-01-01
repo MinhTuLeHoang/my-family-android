@@ -596,4 +596,74 @@ class TcbNotificationParserTest {
         assertEquals(200_000L, summary.withdrawalPendingTotal)
         assertEquals(0, summary.inferredOutCount)
     }
+
+    @Test
+    fun computeSummary_withdrawalWithEmptyDayMatchesNextDayUsingBaselineBalance() {
+        val day0 = java.util.Calendar.getInstance().apply {
+            set(2027, java.util.Calendar.JANUARY, 1, 20, 0, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val day1 = day0 + 14L * 3_600_000L // Jan 2 10:00 — NO notifications all day
+        val day2 = day0 + 37L * 3_600_000L // Jan 3 09:00 — first customer transfer arrives
+
+        val withdrawalDay1 = TcbWithdrawal(
+            id = "w_overnight",
+            amount = 500_000L,
+            note = "Rút tiền mặt",
+            createdAtMillis = day1
+        )
+        // While still on Day 1 with 0 notifications: stays pending, no crash, no false unknown
+        val day1Summary = TcbNotificationParser.computeSummary(
+            transactions = emptyList(),
+            baselineBalancesByAccount = mapOf("9029071966" to 10_000_000L),
+            withdrawals = listOf(withdrawalDay1)
+        )
+        assertEquals(0L, day1Summary.totalOut)
+        assertEquals(0L, day1Summary.withdrawalMatchedTotal)
+        assertEquals(500_000L, day1Summary.withdrawalPendingTotal)
+        assertEquals(0, day1Summary.inferredInCount)
+        assertEquals(0, day1Summary.inferredOutCount)
+
+        // On Day 2 when customer transfers +100,000 (balance drops to 9,600,000): matches cleanly
+        val day2Tx = TcbNotificationParser.parse(
+            title = "+ VND 100,000",
+            text = "Tài khoản: 9029071966\nSố dư: VND 9,600,000\nKhach mua hang",
+            occurredAtMillis = day2
+        )!!
+        val day2Summary = TcbNotificationParser.computeSummary(
+            transactions = listOf(day2Tx),
+            baselineBalancesByAccount = mapOf("9029071966" to 10_000_000L),
+            withdrawals = listOf(withdrawalDay1)
+        )
+        assertEquals(100_000L, day2Summary.totalIn)
+        assertEquals(500_000L, day2Summary.totalOut)
+        assertEquals(-400_000L, day2Summary.net)
+        assertEquals(500_000L, day2Summary.withdrawalMatchedTotal)
+        assertEquals(0L, day2Summary.withdrawalPendingTotal)
+        assertEquals(0, day2Summary.inferredOutCount)
+        assertEquals(0L, day2Summary.inferredOutTotal)
+    }
+
+    @Test
+    fun computeSummary_withdrawalWithZeroTransactionsAndNoBaselineDoesNotCrash() {
+        val withdrawal = TcbWithdrawal(
+            id = "w_first",
+            amount = 200_000L,
+            note = "Rút tiền",
+            createdAtMillis = 1_798_760_000_000L
+        )
+        val summary = TcbNotificationParser.computeSummary(
+            transactions = emptyList(),
+            baselineBalancesByAccount = emptyMap(),
+            withdrawals = listOf(withdrawal)
+        )
+        assertEquals(0L, summary.totalIn)
+        assertEquals(0L, summary.totalOut)
+        assertEquals(0L, summary.net)
+        assertEquals(0L, summary.withdrawalMatchedTotal)
+        assertEquals(200_000L, summary.withdrawalPendingTotal)
+        assertEquals(1, summary.withdrawalCount)
+        assertEquals(0, summary.inferredInCount)
+        assertEquals(0, summary.inferredOutCount)
+    }
 }
