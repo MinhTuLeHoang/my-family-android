@@ -26,4 +26,5 @@
 
     <!-- Tiện ích lịch âm dương -->
     <string name="widget_calendar_description">Xem nhanh cuốn lịch tháng kèm ngày âm và các sự kiện hôm nay, sắp tới.</string>
+    <string name="widget_lockscreen_description">Hiển thị gọn tối đa 3 sự kiện hôm nay và sắp tới trên màn hình khóa.</string>
 </resources>

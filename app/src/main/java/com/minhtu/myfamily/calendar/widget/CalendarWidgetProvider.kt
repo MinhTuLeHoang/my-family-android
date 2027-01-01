@@ -86,6 +86,7 @@ class CalendarWidgetProvider : AppWidgetProvider() {
             ids.forEach { id ->
                 updateWidget(appContext, manager, id)
             }
+            CalendarLockScreenWidgetProvider.refreshAll(appContext)
         }
     }
 }
