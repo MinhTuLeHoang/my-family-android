@@ -33,6 +33,40 @@ class CalendarEventAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): EventViewHolder {
         val view = LayoutInflater.from(parent.context)
             .inflate(R.layout.item_calendar_event, parent, false)
+        if (DesignSystem.isLargeFont(parent.context)) {
+            val ctx = parent.context
+            val cardRoot = view.findViewById<LinearLayout>(R.id.llEventCardRoot)
+            val topRow = view.findViewById<LinearLayout>(R.id.llEventTopRow)
+            val badge = view.findViewById<TextView>(R.id.tvCountdownBadge)
+            val dateBadge = view.findViewById<LinearLayout>(R.id.llDateBadge)
+            val tvTitle = view.findViewById<TextView>(R.id.tvEventTitle)
+            val tvMonth = view.findViewById<TextView>(R.id.tvBadgeMonth)
+
+            // Move countdown badge onto its own line below the details so text never gets squeezed
+            topRow.removeView(badge)
+            badge.layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = DesignSystem.dp(ctx, 10f)
+                marginStart = 0
+            }
+            cardRoot.addView(badge)
+
+            // Pin date badge to top and allow it to widen for "T4 ÂL" without awkward wrapping
+            dateBadge.layoutParams = (dateBadge.layoutParams as LinearLayout.LayoutParams).apply {
+                width = LinearLayout.LayoutParams.WRAP_CONTENT
+                gravity = android.view.Gravity.TOP
+            }
+            dateBadge.minimumWidth = DesignSystem.dp(ctx, 54f)
+            val padH = DesignSystem.dp(ctx, 8f)
+            val padV = DesignSystem.dp(ctx, 6f)
+            dateBadge.setPadding(padH, padV, padH, padV)
+            tvMonth.maxLines = 1
+
+            // Allow event title to wrap cleanly up to 2 lines
+            tvTitle.maxLines = 2
+        }
         return EventViewHolder(view)
     }
 

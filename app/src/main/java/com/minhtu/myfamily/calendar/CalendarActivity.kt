@@ -140,7 +140,11 @@ class CalendarActivity : AppCompatActivity() {
         topBar.applyTheme(activeTheme)
 
         findViewById<MaterialButton>(R.id.btnToday).setTextColor(activeTheme.primaryColor)
-        DesignSystem.styleTonalButton(findViewById(R.id.btnAddEventOnDay), activeTheme)
+        val btnAddEventOnDay = findViewById<MaterialButton>(R.id.btnAddEventOnDay)
+        DesignSystem.styleTonalButton(btnAddEventOnDay, activeTheme)
+        if (DesignSystem.isLargeFont(this)) {
+            btnAddEventOnDay.visibility = View.GONE
+        }
 
         findViewById<FloatingActionButton>(R.id.fabAddEvent).backgroundTintList =
             ColorStateList.valueOf(activeTheme.primaryColor)

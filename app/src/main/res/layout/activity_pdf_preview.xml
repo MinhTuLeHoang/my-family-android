@@ -43,7 +43,8 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnSharePdf"
             android:layout_width="match_parent"
-            android:layout_height="52dp"
+            android:layout_height="wrap_content"
+            android:minHeight="52dp"
             android:text="Chia sẻ báo cáo PDF"
             android:textAllCaps="false"
             android:textSize="15.5sp"

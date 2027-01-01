@@ -50,30 +50,13 @@
                         android:scaleType="fitXY"
                         android:src="@drawable/bg_widget_badge" />
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:gravity="center"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:id="@+id/tvWidgetBadgeMonth"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:includeFontPadding="false"
-                            android:text="THG 12"
-                            android:textSize="7.5sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/tvWidgetBadgeDay"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:includeFontPadding="false"
-                            android:text="31"
-                            android:textSize="13.5sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
+                    <ImageView
+                        android:id="@+id/ivHeaderBadgeIcon"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="Biểu tượng lịch"
+                        android:src="@drawable/ic_calendar" />
                 </FrameLayout>
 
                 <LinearLayout
@@ -252,6 +235,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="5dp"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:text="Âm lịch"
                 android:textSize="10.5sp" />
 
@@ -269,6 +254,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="5dp"
                 android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:text="Dương lịch"
                 android:textSize="10.5sp" />
 
@@ -276,6 +263,8 @@
                 android:id="@+id/tvWidgetSelectedHint"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:text="31/12 • 23/11 ÂL"
                 android:textSize="10.5sp"
                 android:textStyle="bold" />
@@ -327,6 +316,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
+                android:gravity="center"
                 android:text="Không có sự kiện nào cả"
                 android:textSize="13sp"
                 android:textStyle="bold" />
@@ -336,6 +326,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
+                android:gravity="center"
                 android:text="Nhấn dấu + để thêm ngày giỗ hoặc sinh nhật"
                 android:textSize="11sp" />
         </LinearLayout>

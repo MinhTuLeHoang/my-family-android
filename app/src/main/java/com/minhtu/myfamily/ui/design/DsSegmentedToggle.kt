@@ -53,16 +53,42 @@ class DsSegmentedToggle @JvmOverloads constructor(
         segmentViews.clear()
 
         val hPad = DesignSystem.dp(context, 12f)
-        val segHeight = DesignSystem.dp(context, 32f)
+        val vPad = DesignSystem.dp(context, 4f)
+        val segMinHeight = DesignSystem.dp(context, 32f)
+        val useScroll = DesignSystem.isLargeFont(context)
+
+        val hostRow: LinearLayout = if (useScroll) {
+            LinearLayout(context).apply {
+                orientation = HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
+            }.also { row ->
+                val scroll = android.widget.HorizontalScrollView(context).apply {
+                    isHorizontalScrollBarEnabled = false
+                    isFillViewport = true
+                    layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+                    addView(row)
+                }
+                addView(scroll)
+            }
+        } else {
+            this
+        }
 
         options.forEachIndexed { index, label ->
             val tv = TextView(context).apply {
                 text = label
                 gravity = Gravity.CENTER
+                maxLines = 1
+                minHeight = segMinHeight
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-                setPadding(hPad, 0, hPad, 0)
-                layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, segHeight).apply {
-                    weight = 1f
+                setPadding(hPad, vPad, hPad, vPad)
+                layoutParams = if (useScroll) {
+                    LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
+                } else {
+                    LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                        weight = 1f
+                    }
                 }
                 isClickable = true
                 isFocusable = true
@@ -73,7 +99,7 @@ class DsSegmentedToggle @JvmOverloads constructor(
                 }
             }
             segmentViews.add(tv)
-            addView(tv)
+            hostRow.addView(tv)
         }
         updateSegmentStyles()
     }

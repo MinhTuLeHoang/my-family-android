@@ -194,13 +194,9 @@ class CalendarWidgetConfigActivity : AppCompatActivity() {
             setColorFilter(androidx.core.graphics.ColorUtils.setAlphaComponent(palette.primarySoftColor, 255))
             imageAlpha = Color.alpha(palette.primarySoftColor)
         }
-        preview.findViewById<TextView>(R.id.tvWidgetBadgeMonth).apply {
-            text = "THG ${today.month}"
-            setTextColor(palette.primaryColor)
-        }
-        preview.findViewById<TextView>(R.id.tvWidgetBadgeDay).apply {
-            text = today.day.toString()
-            setTextColor(palette.textPrimary)
+        preview.findViewById<android.widget.ImageView>(R.id.ivHeaderBadgeIcon).apply {
+            setImageResource(R.drawable.ic_calendar)
+            setColorFilter(palette.primaryColor)
         }
 
         // Header text
@@ -355,13 +351,19 @@ class CalendarWidgetConfigActivity : AppCompatActivity() {
             setColorFilter(androidx.core.graphics.ColorUtils.setAlphaComponent(badgeBg, 255))
             imageAlpha = Color.alpha(badgeBg)
         }
+        val isLargeFont = com.minhtu.myfamily.ui.design.DesignSystem.isLargeFont(this)
         row.findViewById<TextView>(R.id.tvItemDay).apply {
             text = occ.day.toString()
             setTextColor(badgeFg)
         }
         row.findViewById<TextView>(R.id.tvItemType).apply {
-            text = if (isLunar) "ÂL" else "DL"
-            setTextColor(badgeFg)
+            if (isLargeFont) {
+                visibility = View.GONE
+            } else {
+                visibility = View.VISIBLE
+                text = if (isLunar) "ÂL" else "DL"
+                setTextColor(badgeFg)
+            }
         }
         row.findViewById<TextView>(R.id.tvItemTitle).apply {
             text = event.title
@@ -376,7 +378,7 @@ class CalendarWidgetConfigActivity : AppCompatActivity() {
             text = when (daysUntil) {
                 0 -> "Hôm nay"
                 1 -> "Ngày mai"
-                else -> "Còn $daysUntil ngày"
+                else -> if (isLargeFont) "Còn $daysUntil..." else "Còn $daysUntil ngày"
             }
             setTextColor(if (isToday) palette.primaryColor else badgeFg)
         }

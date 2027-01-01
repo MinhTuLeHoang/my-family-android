@@ -25,7 +25,8 @@
         <com.minhtu.myfamily.ui.design.DsInputField
             android:id="@+id/etSponsorName"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="wrap_content"
+            android:minHeight="40dp"
             android:layout_weight="1"
             android:hint="Tên người tài trợ"
             android:inputType="textCapWords"
@@ -61,7 +62,8 @@
         <com.minhtu.myfamily.ui.design.DsInputField
             android:id="@+id/etSponsorAmount"
             android:layout_width="0dp"
-            android:layout_height="38dp"
+            android:layout_height="wrap_content"
+            android:minHeight="38dp"
             android:layout_marginStart="10dp"
             android:layout_weight="1"
             android:gravity="end|center_vertical"
@@ -75,7 +77,8 @@
     <com.minhtu.myfamily.ui.design.DsInputField
         android:id="@+id/etSponsorNote"
         android:layout_width="match_parent"
-        android:layout_height="38dp"
+        android:layout_height="wrap_content"
+        android:minHeight="38dp"
         android:layout_marginTop="8dp"
         android:hint="Ghi chú (không bắt buộc)"
         android:inputType="textCapSentences"
