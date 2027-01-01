@@ -9,11 +9,11 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckBox
-import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -34,6 +34,7 @@ import com.minhtu.myfamily.qr.widget.BankQrWidgetProvider
 import com.minhtu.myfamily.theme.AppTheme
 import com.minhtu.myfamily.theme.ThemeManager
 import com.minhtu.myfamily.ui.design.DesignSystem
+import com.minhtu.myfamily.ui.design.DsInputField
 import com.minhtu.myfamily.ui.design.DsTopBar
 import com.minhtu.myfamily.ui.navigation.AppNavigator
 import java.util.UUID
@@ -281,7 +282,12 @@ class BankQrListActivity : AppCompatActivity() {
             form.addView(previewWrap)
         }
 
-        fun addLabeledInput(labelText: String, hintText: String, initial: String): EditText {
+        fun addLabeledInput(
+            labelText: String,
+            hintText: String,
+            initial: String,
+            inputTypeFlags: Int
+        ): DsInputField {
             form.addView(TextView(ctx).apply {
                 text = labelText
                 textSize = 12f
@@ -289,23 +295,13 @@ class BankQrListActivity : AppCompatActivity() {
                 setTextColor(ContextCompat.getColor(ctx, R.color.text_secondary))
                 setPadding(DesignSystem.dp(ctx, 2f), 0, 0, DesignSystem.dp(ctx, 4f))
             })
-            val input = EditText(ctx).apply {
+            val input = DsInputField(ctx).apply {
+                applyTheme(activeTheme)
                 hint = hintText
+                inputType = inputTypeFlags
                 setText(initial)
                 textSize = 14f
                 setSingleLine(true)
-                setTextColor(ContextCompat.getColor(ctx, R.color.text_primary))
-                setHintTextColor(ContextCompat.getColor(ctx, R.color.text_hint))
-                val padH = DesignSystem.dp(ctx, 14f)
-                val padV = DesignSystem.dp(ctx, 11f)
-                setPadding(padH, padV, padH, padV)
-                background = DesignSystem.roundedBox(
-                    context = ctx,
-                    fillColor = activeTheme.surfaceSoftColor,
-                    strokeColor = activeTheme.borderColor,
-                    strokeWidthDp = 1f,
-                    cornerRadiusDp = 14f
-                )
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
@@ -320,25 +316,34 @@ class BankQrListActivity : AppCompatActivity() {
         val etBankName = addLabeledInput(
             "Ngân hàng",
             "Ví dụ: Techcombank, Vietcombank",
-            existing?.bankName ?: parsed?.bankInfo?.displayName.orEmpty()
+            existing?.bankName ?: parsed?.bankInfo?.displayName.orEmpty(),
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
         )
         val etAccountNumber = addLabeledInput(
             "Số tài khoản",
             "Nhập số tài khoản nhận tiền",
-            existing?.accountNumber ?: parsed?.accountNumber.orEmpty()
+            existing?.accountNumber ?: parsed?.accountNumber.orEmpty(),
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         )
         val etAccountName = addLabeledInput(
             "Chủ tài khoản",
             "Không bắt buộc",
-            existing?.accountName ?: parsed?.accountName.orEmpty()
+            existing?.accountName ?: parsed?.accountName.orEmpty(),
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
         )
         val etLabel = addLabeledInput(
             "Nhãn gợi nhớ",
             "Ví dụ: Tiền hàng, Cá nhân",
-            existing?.label.orEmpty()
+            existing?.label.orEmpty(),
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         )
         val etPayload = if (decodedPayload.isBlank()) {
-            addLabeledInput("Nội dung QR", "Dán chuỗi VietQR", "")
+            addLabeledInput(
+                "Nội dung QR",
+                "Dán chuỗi VietQR",
+                "",
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            )
         } else {
             null
         }
