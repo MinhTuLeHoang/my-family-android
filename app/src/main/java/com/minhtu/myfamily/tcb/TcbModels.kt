@@ -29,6 +29,14 @@ data class TcbTransaction(
     val sourcePackage: String
 )
 
+data class TcbWithdrawal(
+    val id: String,
+    val amount: Long,
+    val note: String = "",
+    val createdAtMillis: Long,
+    val accountHint: String = ""
+)
+
 data class TcbPeriodSummary(
     val totalIn: Long,
     val totalOut: Long,
@@ -39,5 +47,8 @@ data class TcbPeriodSummary(
     val inferredInCount: Int = 0,
     val inferredOutCount: Int = 0,
     val inferredInTotal: Long = 0L,
-    val inferredOutTotal: Long = 0L
+    val inferredOutTotal: Long = 0L,
+    val withdrawalMatchedTotal: Long = 0L,
+    val withdrawalPendingTotal: Long = 0L,
+    val withdrawalCount: Int = 0
 )

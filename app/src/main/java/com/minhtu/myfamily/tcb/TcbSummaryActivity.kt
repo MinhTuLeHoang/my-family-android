@@ -68,8 +68,10 @@ class TcbSummaryActivity : AppCompatActivity() {
     private lateinit var tvTotalOut: TextView
     private lateinit var tvCountSummary: TextView
     private lateinit var tvLatestBalance: TextView
+    private lateinit var tvWithdrawalNotice: TextView
     private lateinit var tvInferredNotice: TextView
     private lateinit var tvLastCheckpoint: TextView
+    private lateinit var btnRecordWithdrawal: MaterialButton
     private lateinit var btnConfirmSummary: MaterialButton
 
     private var currentPeriod: TcbFilterPeriod = TcbFilterPeriod.CUSTOM
@@ -143,9 +145,19 @@ class TcbSummaryActivity : AppCompatActivity() {
         tvTotalOut = findViewById(R.id.tvTotalOut)
         tvCountSummary = findViewById(R.id.tvCountSummary)
         tvLatestBalance = findViewById(R.id.tvLatestBalance)
+        tvWithdrawalNotice = findViewById(R.id.tvWithdrawalNotice)
         tvInferredNotice = findViewById(R.id.tvInferredNotice)
         tvLastCheckpoint = findViewById(R.id.tvLastCheckpoint)
+        btnRecordWithdrawal = findViewById(R.id.btnRecordWithdrawal)
         btnConfirmSummary = findViewById(R.id.btnConfirmSummary)
+
+        tvWithdrawalNotice.background = DesignSystem.roundedBox(
+            context = this,
+            fillColor = activeTheme.surfaceSoftColor,
+            strokeColor = activeTheme.borderColor,
+            strokeWidthDp = 1f,
+            cornerRadiusDp = 12f
+        )
 
         tvInferredNotice.background = DesignSystem.roundedBox(
             context = this,
@@ -159,6 +171,7 @@ class TcbSummaryActivity : AppCompatActivity() {
         togglePeriod.setOptions(listOf("Tùy chỉnh", "Hôm nay", "Tháng này"), 0)
 
         DesignSystem.styleTonalButton(btnSelectSourceApp, activeTheme)
+        DesignSystem.styleOutlinedButton(btnRecordWithdrawal, activeTheme)
         DesignSystem.applyNestedCard(rowFromTime, activeTheme, cornerRadiusDp = 14f)
         DesignSystem.applyNestedCard(rowToTime, activeTheme, cornerRadiusDp = 14f)
         tvFromAction.setTextColor(activeTheme.primaryColor)
@@ -230,6 +243,10 @@ class TcbSummaryActivity : AppCompatActivity() {
             customFromMillis = null
             customToMillis = null
             refreshData()
+        }
+
+        btnRecordWithdrawal.setOnClickListener {
+            showRecordWithdrawalDialog()
         }
 
         btnConfirmSummary.setOnClickListener {
@@ -313,7 +330,8 @@ class TcbSummaryActivity : AppCompatActivity() {
         )
         val items = db.getByRange(range)
         val baselines = db.getLatestBalancesBefore(range)
-        val summary = TcbNotificationParser.computeSummary(items, baselines)
+        val withdrawals = db.getWithdrawalsByRange(range)
+        val summary = TcbNotificationParser.computeSummary(items, baselines, withdrawals)
         val totalInferredCount = summary.inferredInCount + summary.inferredOutCount
 
         topBar.badgeText = "${summary.countIn + summary.countOut} giao dịch"
@@ -370,6 +388,22 @@ class TcbSummaryActivity : AppCompatActivity() {
             tvLatestBalance.visibility = View.GONE
         }
 
+        if (summary.withdrawalCount > 0) {
+            val totalRecorded = summary.withdrawalMatchedTotal + summary.withdrawalPendingTotal
+            val detailParts = mutableListOf<String>()
+            if (summary.withdrawalMatchedTotal > 0L) {
+                detailParts.add("đã khớp ${TcbNotificationParser.formatCurrency(summary.withdrawalMatchedTotal)}")
+            }
+            if (summary.withdrawalPendingTotal > 0L) {
+                detailParts.add("chờ khớp ${TcbNotificationParser.formatCurrency(summary.withdrawalPendingTotal)}")
+            }
+            tvWithdrawalNotice.visibility = View.VISIBLE
+            tvWithdrawalNotice.text =
+                "Rút tiền đã ghi (${summary.withdrawalCount} lần): ${TcbNotificationParser.formatCurrency(totalRecorded)} (${detailParts.joinToString(" • ")})."
+        } else {
+            tvWithdrawalNotice.visibility = View.GONE
+        }
+
         if (totalInferredCount > 0) {
             val parts = mutableListOf<String>()
             if (summary.inferredInTotal > 0L) {
@@ -380,7 +414,7 @@ class TcbSummaryActivity : AppCompatActivity() {
             }
             tvInferredNotice.visibility = View.VISIBLE
             tvInferredNotice.text =
-                "Đã tự động bù $totalInferredCount giao dịch chưa rõ (${parts.joinToString(" / ")}) từ chênh lệch số dư — có thể phát sinh khi mở ứng dụng ngân hàng."
+                "Đã tự động bù $totalInferredCount giao dịch chưa rõ (${parts.joinToString(" / ")}) từ chênh lệch số dư còn lại."
         } else {
             tvInferredNotice.visibility = View.GONE
         }
@@ -390,6 +424,138 @@ class TcbSummaryActivity : AppCompatActivity() {
         } else {
             "Chưa có lần tổng kết nào"
         }
+    }
+
+    private fun showRecordWithdrawalDialog() {
+        val padH = DesignSystem.dp(this, 20f)
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(padH, DesignSystem.dp(this, 12f), padH, DesignSystem.dp(this, 8f))
+        }
+
+        container.addView(TextView(this).apply {
+            text = "Khi mẹ rút tiền trên ứng dụng ngân hàng (không có thông báo), ghi nhận vào đây để tự cấn trừ khi giao dịch tiếp theo về."
+            textSize = 12.5f
+            setTextColor(ContextCompat.getColor(this@TcbSummaryActivity, R.color.text_secondary))
+            setPadding(0, 0, 0, DesignSystem.dp(this@TcbSummaryActivity, 10f))
+        })
+
+        val etAmount = EditText(this).apply {
+            hint = "Số tiền rút (₫)"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            textSize = 15f
+            setSingleLine(true)
+            setTextColor(ContextCompat.getColor(this@TcbSummaryActivity, R.color.text_primary))
+            setHintTextColor(ContextCompat.getColor(this@TcbSummaryActivity, R.color.text_hint))
+            val pad = DesignSystem.dp(this@TcbSummaryActivity, 12f)
+            setPadding(pad, pad, pad, pad)
+            background = DesignSystem.roundedBox(
+                context = this@TcbSummaryActivity,
+                fillColor = activeTheme.surfaceSoftColor,
+                strokeColor = activeTheme.borderColor,
+                strokeWidthDp = 1f,
+                cornerRadiusDp = 12f
+            )
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = DesignSystem.dp(this@TcbSummaryActivity, 8f)
+            }
+        }
+        container.addView(etAmount)
+
+        val quickRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = DesignSystem.dp(this@TcbSummaryActivity, 10f)
+            }
+        }
+        val quickAmounts = listOf(
+            "200k" to 200_000L,
+            "500k" to 500_000L,
+            "1 triệu" to 1_000_000L,
+            "2 triệu" to 2_000_000L
+        )
+        quickAmounts.forEachIndexed { idx, (label, value) ->
+            val btn = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+                text = label
+                textSize = 11.5f
+                isAllCaps = false
+                minWidth = 0
+                minimumWidth = 0
+                minHeight = 0
+                minimumHeight = 0
+                val pH = DesignSystem.dp(this@TcbSummaryActivity, 6f)
+                val pV = DesignSystem.dp(this@TcbSummaryActivity, 6f)
+                setPadding(pH, pV, pH, pV)
+                cornerRadius = DesignSystem.dp(this@TcbSummaryActivity, 10f)
+                strokeColor = ColorStateList.valueOf(activeTheme.borderColor)
+                setTextColor(activeTheme.primaryColor)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (idx < quickAmounts.lastIndex) marginEnd = DesignSystem.dp(this@TcbSummaryActivity, 6f)
+                }
+                setOnClickListener {
+                    etAmount.setText(value.toString())
+                    etAmount.setSelection(etAmount.text.length)
+                }
+            }
+            quickRow.addView(btn)
+        }
+        container.addView(quickRow)
+
+        val etNote = EditText(this).apply {
+            hint = "Ghi chú (không bắt buộc)"
+            textSize = 14f
+            setSingleLine(true)
+            setTextColor(ContextCompat.getColor(this@TcbSummaryActivity, R.color.text_primary))
+            setHintTextColor(ContextCompat.getColor(this@TcbSummaryActivity, R.color.text_hint))
+            val pad = DesignSystem.dp(this@TcbSummaryActivity, 12f)
+            setPadding(pad, pad, pad, pad)
+            background = DesignSystem.roundedBox(
+                context = this@TcbSummaryActivity,
+                fillColor = activeTheme.surfaceSoftColor,
+                strokeColor = activeTheme.borderColor,
+                strokeWidthDp = 1f,
+                cornerRadiusDp = 12f
+            )
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        container.addView(etNote)
+
+        AlertDialog.Builder(this)
+            .setTitle("Ghi nhận rút tiền")
+            .setView(container)
+            .setNegativeButton("Hủy", null)
+            .setPositiveButton("Lưu") { _, _ ->
+                val amount = TcbNotificationParser.parseAmount(etAmount.text?.toString())
+                if (amount <= 0L) {
+                    Toast.makeText(this, "Vui lòng nhập số tiền hợp lệ.", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                val note = etNote.text?.toString()?.trim().orEmpty().ifBlank { "Rút tiền" }
+                val now = System.currentTimeMillis()
+                val withdrawal = TcbWithdrawal(
+                    id = "wd_${now}_${java.util.UUID.randomUUID().toString().take(8)}",
+                    amount = amount,
+                    note = note,
+                    createdAtMillis = now
+                )
+                db.insertWithdrawal(withdrawal)
+                refreshData()
+                Toast.makeText(
+                    this,
+                    "Đã ghi nhận rút ${TcbNotificationParser.formatCurrency(amount)}.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            .show()
     }
 
     private fun confirmSummaryCheckpoint() {
@@ -404,7 +570,8 @@ class TcbSummaryActivity : AppCompatActivity() {
         )
         val items = db.getByRange(range)
         val baselines = db.getLatestBalancesBefore(range)
-        val summary = TcbNotificationParser.computeSummary(items, baselines)
+        val withdrawals = db.getWithdrawalsByRange(range)
+        val summary = TcbNotificationParser.computeSummary(items, baselines, withdrawals)
         val totalInferredCount = summary.inferredInCount + summary.inferredOutCount
         val newCheckpoint = if (currentPeriod == TcbFilterPeriod.CUSTOM && customToMillis != null) {
             customToMillis!!
@@ -418,11 +585,15 @@ class TcbSummaryActivity : AppCompatActivity() {
         }
         val toText = TcbNotificationParser.formatDateTime(newCheckpoint)
         val netPrefix = if (summary.net > 0L) "+" else ""
-        val inferredNote = if (totalInferredCount > 0) {
-            "\n(Đã gồm $totalInferredCount giao dịch bù từ chênh lệch số dư)"
-        } else {
-            ""
+        val notes = mutableListOf<String>()
+        if (summary.withdrawalCount > 0) {
+            val wTotal = summary.withdrawalMatchedTotal + summary.withdrawalPendingTotal
+            notes.add("Rút tiền đã ghi: ${TcbNotificationParser.formatCurrency(wTotal)}")
         }
+        if (totalInferredCount > 0) {
+            notes.add("Đã gồm $totalInferredCount giao dịch bù từ chênh lệch số dư còn lại")
+        }
+        val extraNote = if (notes.isNotEmpty()) "\n(${notes.joinToString(" • ")})" else ""
 
         AlertDialog.Builder(this)
             .setTitle("Xác nhận tổng kết xong?")
@@ -430,7 +601,7 @@ class TcbSummaryActivity : AppCompatActivity() {
                 "Khoảng thời gian: $fromText → $toText\n" +
                     "Chênh lệch: $netPrefix${TcbNotificationParser.formatCurrency(summary.net)}\n" +
                     "Tiền vào: +${TcbNotificationParser.formatCurrency(summary.totalIn)} • " +
-                    "Tiền ra: -${TcbNotificationParser.formatCurrency(summary.totalOut)}$inferredNote\n\n" +
+                    "Tiền ra: -${TcbNotificationParser.formatCurrency(summary.totalOut)}$extraNote\n\n" +
                     "Mốc cũ sẽ được cập nhật thành $toText cho lần tổng kết tiếp theo."
             )
             .setNegativeButton("Hủy", null)

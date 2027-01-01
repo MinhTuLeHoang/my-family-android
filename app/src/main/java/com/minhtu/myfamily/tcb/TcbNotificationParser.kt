@@ -187,14 +187,21 @@ object TcbNotificationParser {
         }
     }
 
+    private data class DailyGapBucket(
+        val accountKey: String,
+        val dayKey: Int,
+        var remainingOutAmount: Long
+    )
+
     /**
-     * Computes period totals and reconciles balance gaps per account so transactions
-     * missed while the banking app was in the foreground (in-app notifications only)
-     * are inferred from consecutive balance readings.
+     * Computes period totals, reconciles balance gaps per account grouped by calendar day,
+     * and matches user-recorded withdrawals (FIFO) against negative daily gaps so
+     * foreground in-app withdrawals are separated cleanly from remaining unknown gaps.
      */
     fun computeSummary(
         transactions: List<TcbTransaction>,
-        baselineBalancesByAccount: Map<String, Long> = emptyMap()
+        baselineBalancesByAccount: Map<String, Long> = emptyMap(),
+        withdrawals: List<TcbWithdrawal> = emptyList()
     ): TcbPeriodSummary {
         var totalIn = 0L
         var totalOut = 0L
@@ -221,6 +228,8 @@ object TcbNotificationParser {
             .groupBy { it.accountHint.trim() }
 
         val dailyCal = java.util.Calendar.getInstance()
+        val negativeGapBuckets = mutableListOf<DailyGapBucket>()
+
         for ((accountKey, accountTxs) in byAccount) {
             var runningBalance: Long? = baselineBalancesByAccount[accountKey]
             val dailyNetGaps = linkedMapOf<Int, Long>()
@@ -246,7 +255,7 @@ object TcbNotificationParser {
                 }
             }
 
-            for (dailyGap in dailyNetGaps.values) {
+            for ((dayKey, dailyGap) in dailyNetGaps) {
                 when {
                     dailyGap > 0L -> {
                         totalIn += dailyGap
@@ -255,13 +264,54 @@ object TcbNotificationParser {
                         inferredInCount++
                     }
                     dailyGap < 0L -> {
-                        val missingOut = -dailyGap
-                        totalOut += missingOut
-                        inferredOutTotal += missingOut
-                        countOut++
-                        inferredOutCount++
+                        negativeGapBuckets.add(
+                            DailyGapBucket(
+                                accountKey = accountKey,
+                                dayKey = dayKey,
+                                remainingOutAmount = -dailyGap
+                            )
+                        )
                     }
                 }
+            }
+        }
+
+        // Match user-recorded withdrawals (FIFO across period) against negative daily gaps
+        negativeGapBuckets.sortWith(compareBy<DailyGapBucket> { it.dayKey }.thenBy { it.accountKey })
+        val sortedWithdrawals = withdrawals
+            .filter { it.amount > 0L }
+            .sortedWith(compareBy<TcbWithdrawal> { it.createdAtMillis }.thenBy { it.id })
+
+        var withdrawalMatchedTotal = 0L
+        var withdrawalPendingTotal = 0L
+        for (withdrawal in sortedWithdrawals) {
+            var remainingToMatch = withdrawal.amount
+            var matchedAny = false
+            val targetAccount = withdrawal.accountHint.trim()
+            for (bucket in negativeGapBuckets) {
+                if (bucket.remainingOutAmount <= 0L) continue
+                if (targetAccount.isNotEmpty() && bucket.accountKey != targetAccount) continue
+                val matched = minOf(remainingToMatch, bucket.remainingOutAmount)
+                bucket.remainingOutAmount -= matched
+                remainingToMatch -= matched
+                withdrawalMatchedTotal += matched
+                if (matched > 0L) matchedAny = true
+                if (remainingToMatch == 0L) break
+            }
+            if (matchedAny) {
+                countOut++
+            }
+            withdrawalPendingTotal += remainingToMatch
+        }
+        totalOut += withdrawalMatchedTotal
+
+        // Remaining unmatched negative daily gaps stay as unknown outgoing transactions
+        for (bucket in negativeGapBuckets) {
+            if (bucket.remainingOutAmount > 0L) {
+                totalOut += bucket.remainingOutAmount
+                inferredOutTotal += bucket.remainingOutAmount
+                countOut++
+                inferredOutCount++
             }
         }
 
@@ -280,7 +330,10 @@ object TcbNotificationParser {
             inferredInCount = inferredInCount,
             inferredOutCount = inferredOutCount,
             inferredInTotal = inferredInTotal,
-            inferredOutTotal = inferredOutTotal
+            inferredOutTotal = inferredOutTotal,
+            withdrawalMatchedTotal = withdrawalMatchedTotal,
+            withdrawalPendingTotal = withdrawalPendingTotal,
+            withdrawalCount = sortedWithdrawals.size
         )
     }
 

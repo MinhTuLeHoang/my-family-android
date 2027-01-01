@@ -458,4 +458,142 @@ class TcbNotificationParserTest {
         assertEquals(2, summary.inferredOutCount)
         assertEquals(700_000L, summary.inferredOutTotal)
     }
+
+    @Test
+    fun computeSummary_splitsWithdrawalFromRemainingUnknownGap() {
+        val day1 = java.util.Calendar.getInstance().apply {
+            set(2027, java.util.Calendar.JANUARY, 1, 9, 0, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val t1 = TcbNotificationParser.parse(
+            title = "+ VND 100,000",
+            text = "Tài khoản: 9029071966\nSố dư: VND 10,000,000\nT1",
+            occurredAtMillis = day1
+        )!!
+        // Gap of -800,000 before T2
+        val t2 = TcbNotificationParser.parse(
+            title = "+ VND 100,000",
+            text = "Tài khoản: 9029071966\nSố dư: VND 9,300,000\nT2",
+            occurredAtMillis = day1 + 3_600_000L
+        )!!
+        val withdrawal = TcbWithdrawal(
+            id = "w1",
+            amount = 500_000L,
+            note = "Rút tiền",
+            createdAtMillis = day1 + 1_800_000L
+        )
+        val summary = TcbNotificationParser.computeSummary(
+            transactions = listOf(t1, t2),
+            withdrawals = listOf(withdrawal)
+        )
+        assertEquals(200_000L, summary.totalIn)
+        assertEquals(800_000L, summary.totalOut)
+        assertEquals(-600_000L, summary.net)
+        assertEquals(500_000L, summary.withdrawalMatchedTotal)
+        assertEquals(0L, summary.withdrawalPendingTotal)
+        assertEquals(1, summary.withdrawalCount)
+        assertEquals(1, summary.inferredOutCount)
+        assertEquals(300_000L, summary.inferredOutTotal)
+    }
+
+    @Test
+    fun computeSummary_keepsWithdrawalPendingWhenNoGapYet() {
+        val day1 = java.util.Calendar.getInstance().apply {
+            set(2027, java.util.Calendar.JANUARY, 1, 9, 0, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val t1 = TcbNotificationParser.parse(
+            title = "+ VND 100,000",
+            text = "Tài khoản: 9029071966\nSố dư: VND 10,000,000\nT1",
+            occurredAtMillis = day1
+        )!!
+        val withdrawal = TcbWithdrawal(
+            id = "w1",
+            amount = 500_000L,
+            note = "Rút tiền",
+            createdAtMillis = day1 + 1_800_000L
+        )
+        val summary = TcbNotificationParser.computeSummary(
+            transactions = listOf(t1),
+            withdrawals = listOf(withdrawal)
+        )
+        assertEquals(100_000L, summary.totalIn)
+        assertEquals(0L, summary.totalOut)
+        assertEquals(100_000L, summary.net)
+        assertEquals(0L, summary.withdrawalMatchedTotal)
+        assertEquals(500_000L, summary.withdrawalPendingTotal)
+        assertEquals(1, summary.withdrawalCount)
+        assertEquals(0, summary.inferredOutCount)
+    }
+
+    @Test
+    fun computeSummary_carriesWithdrawalAcrossDaysFifo() {
+        val day1 = java.util.Calendar.getInstance().apply {
+            set(2027, java.util.Calendar.JANUARY, 1, 22, 0, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val day2 = day1 + 12L * 3_600_000L
+        val t1 = TcbNotificationParser.parse(
+            title = "+ VND 100,000",
+            text = "Tài khoản: 9029071966\nSố dư: VND 10,000,000\nT1",
+            occurredAtMillis = day1
+        )!!
+        // Mom withdraws 500k on Day 1 night
+        val withdrawal = TcbWithdrawal(
+            id = "w1",
+            amount = 500_000L,
+            note = "Rút tiền tối",
+            createdAtMillis = day1 + 1_800_000L
+        )
+        // Next morning customer buys +100k, revealing gap -500k
+        val t2 = TcbNotificationParser.parse(
+            title = "+ VND 100,000",
+            text = "Tài khoản: 9029071966\nSố dư: VND 9,600,000\nT2",
+            occurredAtMillis = day2
+        )!!
+        val summary = TcbNotificationParser.computeSummary(
+            transactions = listOf(t1, t2),
+            withdrawals = listOf(withdrawal)
+        )
+        assertEquals(200_000L, summary.totalIn)
+        assertEquals(500_000L, summary.totalOut)
+        assertEquals(-300_000L, summary.net)
+        assertEquals(500_000L, summary.withdrawalMatchedTotal)
+        assertEquals(0L, summary.withdrawalPendingTotal)
+        assertEquals(0, summary.inferredOutCount)
+        assertEquals(0L, summary.inferredOutTotal)
+    }
+
+    @Test
+    fun computeSummary_partialMatchLeavesRemainderPending() {
+        val day1 = java.util.Calendar.getInstance().apply {
+            set(2027, java.util.Calendar.JANUARY, 1, 9, 0, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val t1 = TcbNotificationParser.parse(
+            title = "+ VND 100,000",
+            text = "Tài khoản: 9029071966\nSố dư: VND 10,000,000\nT1",
+            occurredAtMillis = day1
+        )!!
+        // Only -300,000 gap revealed so far
+        val t2 = TcbNotificationParser.parse(
+            title = "+ VND 100,000",
+            text = "Tài khoản: 9029071966\nSố dư: VND 9,800,000\nT2",
+            occurredAtMillis = day1 + 3_600_000L
+        )!!
+        val withdrawal = TcbWithdrawal(
+            id = "w1",
+            amount = 500_000L,
+            note = "Rút tiền",
+            createdAtMillis = day1 + 1_800_000L
+        )
+        val summary = TcbNotificationParser.computeSummary(
+            transactions = listOf(t1, t2),
+            withdrawals = listOf(withdrawal)
+        )
+        assertEquals(300_000L, summary.totalOut)
+        assertEquals(300_000L, summary.withdrawalMatchedTotal)
+        assertEquals(200_000L, summary.withdrawalPendingTotal)
+        assertEquals(0, summary.inferredOutCount)
+    }
 }

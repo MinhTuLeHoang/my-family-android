@@ -10,7 +10,7 @@ class TcbDbHelper(context: Context) :
 
     companion object {
         private const val DB_NAME = "tcb_transactions.db"
-        private const val DB_VERSION = 1
+        private const val DB_VERSION = 2
 
         private const val TABLE_TRANSACTIONS = "tcb_transactions"
         private const val COL_ID = "id"
@@ -22,6 +22,13 @@ class TcbDbHelper(context: Context) :
         private const val COL_RAW_TEXT = "raw_text"
         private const val COL_OCCURRED_AT = "occurred_at_millis"
         private const val COL_SOURCE_PACKAGE = "source_package"
+
+        private const val TABLE_WITHDRAWALS = "tcb_withdrawals"
+        private const val COL_WITHDRAWAL_ID = "id"
+        private const val COL_WITHDRAWAL_AMOUNT = "amount"
+        private const val COL_WITHDRAWAL_NOTE = "note"
+        private const val COL_WITHDRAWAL_CREATED_AT = "created_at_millis"
+        private const val COL_WITHDRAWAL_ACCOUNT_HINT = "account_hint"
 
         @Volatile
         private var instance: TcbDbHelper? = null
@@ -52,9 +59,31 @@ class TcbDbHelper(context: Context) :
         db.execSQL(
             "CREATE INDEX IF NOT EXISTS idx_tcb_occurred_at ON $TABLE_TRANSACTIONS ($COL_OCCURRED_AT DESC)"
         )
+        createWithdrawalsTable(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            createWithdrawalsTable(db)
+        }
+    }
+
+    private fun createWithdrawalsTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS $TABLE_WITHDRAWALS (
+                $COL_WITHDRAWAL_ID TEXT PRIMARY KEY,
+                $COL_WITHDRAWAL_AMOUNT INTEGER NOT NULL,
+                $COL_WITHDRAWAL_NOTE TEXT NOT NULL DEFAULT '',
+                $COL_WITHDRAWAL_CREATED_AT INTEGER NOT NULL,
+                $COL_WITHDRAWAL_ACCOUNT_HINT TEXT NOT NULL DEFAULT ''
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS idx_tcb_withdrawals_created_at ON $TABLE_WITHDRAWALS ($COL_WITHDRAWAL_CREATED_AT DESC)"
+        )
+    }
 
     /**
      * Inserts the transaction if its dedup ID does not already exist.
@@ -173,5 +202,70 @@ class TcbDbHelper(context: Context) :
 
     fun deleteAll() {
         writableDatabase.delete(TABLE_TRANSACTIONS, null, null)
+    }
+
+    fun insertWithdrawal(withdrawal: TcbWithdrawal) {
+        val values = ContentValues().apply {
+            put(COL_WITHDRAWAL_ID, withdrawal.id)
+            put(COL_WITHDRAWAL_AMOUNT, withdrawal.amount)
+            put(COL_WITHDRAWAL_NOTE, withdrawal.note)
+            put(COL_WITHDRAWAL_CREATED_AT, withdrawal.createdAtMillis)
+            put(COL_WITHDRAWAL_ACCOUNT_HINT, withdrawal.accountHint)
+        }
+        writableDatabase.insertWithOnConflict(
+            TABLE_WITHDRAWALS,
+            null,
+            values,
+            SQLiteDatabase.CONFLICT_REPLACE
+        )
+    }
+
+    fun getWithdrawalsByRange(range: TcbDateRange): List<TcbWithdrawal> {
+        val clauses = mutableListOf<String>()
+        val args = mutableListOf<String>()
+        if (range.fromMillis > 0L) {
+            val op = if (range.fromExclusive) ">" else ">="
+            clauses.add("$COL_WITHDRAWAL_CREATED_AT $op ?")
+            args.add(range.fromMillis.toString())
+        }
+        if (range.toMillis > 0L) {
+            clauses.add("$COL_WITHDRAWAL_CREATED_AT <= ?")
+            args.add(range.toMillis.toString())
+        }
+        val selection = if (clauses.isNotEmpty()) clauses.joinToString(" AND ") else null
+        val selectionArgs = if (args.isNotEmpty()) args.toTypedArray() else null
+
+        val results = mutableListOf<TcbWithdrawal>()
+        readableDatabase.query(
+            TABLE_WITHDRAWALS,
+            null,
+            selection,
+            selectionArgs,
+            null,
+            null,
+            "$COL_WITHDRAWAL_CREATED_AT ASC"
+        ).use { cursor ->
+            val idIdx = cursor.getColumnIndexOrThrow(COL_WITHDRAWAL_ID)
+            val amountIdx = cursor.getColumnIndexOrThrow(COL_WITHDRAWAL_AMOUNT)
+            val noteIdx = cursor.getColumnIndexOrThrow(COL_WITHDRAWAL_NOTE)
+            val timeIdx = cursor.getColumnIndexOrThrow(COL_WITHDRAWAL_CREATED_AT)
+            val accountIdx = cursor.getColumnIndexOrThrow(COL_WITHDRAWAL_ACCOUNT_HINT)
+            while (cursor.moveToNext()) {
+                results.add(
+                    TcbWithdrawal(
+                        id = cursor.getString(idIdx),
+                        amount = cursor.getLong(amountIdx),
+                        note = cursor.getString(noteIdx),
+                        createdAtMillis = cursor.getLong(timeIdx),
+                        accountHint = cursor.getString(accountIdx)
+                    )
+                )
+            }
+        }
+        return results
+    }
+
+    fun deleteWithdrawalById(id: String) {
+        writableDatabase.delete(TABLE_WITHDRAWALS, "$COL_WITHDRAWAL_ID = ?", arrayOf(id))
     }
 }
