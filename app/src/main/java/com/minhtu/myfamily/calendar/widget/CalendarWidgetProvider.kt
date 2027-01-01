@@ -4,9 +4,34 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 
 class CalendarWidgetProvider : AppWidgetProvider() {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        if (intent.action == ACTION_SELECT_DAY) {
+            val appWidgetId = intent.getIntExtra(
+                AppWidgetManager.EXTRA_APPWIDGET_ID,
+                AppWidgetManager.INVALID_APPWIDGET_ID
+            )
+            val day = intent.getIntExtra(EXTRA_DAY, 0)
+            val month = intent.getIntExtra(EXTRA_MONTH, 0)
+            val year = intent.getIntExtra(EXTRA_YEAR, 0)
+            if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID &&
+                day in 1..31 && month in 1..12 && year > 1900
+            ) {
+                CalendarWidgetPrefs.saveSelectedDate(
+                    context,
+                    appWidgetId,
+                    com.minhtu.myfamily.calendar.SolarDate(day, month, year)
+                )
+                val manager = AppWidgetManager.getInstance(context)
+                updateWidget(context, manager, appWidgetId)
+            }
+        }
+    }
 
     override fun onUpdate(
         context: Context,
@@ -36,6 +61,11 @@ class CalendarWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
+        const val ACTION_SELECT_DAY = "com.minhtu.myfamily.action.WIDGET_SELECT_DAY"
+        const val EXTRA_DAY = "extra_day"
+        const val EXTRA_MONTH = "extra_month"
+        const val EXTRA_YEAR = "extra_year"
+
         fun updateWidget(
             context: Context,
             appWidgetManager: AppWidgetManager,
@@ -56,6 +86,7 @@ class CalendarWidgetProvider : AppWidgetProvider() {
             ids.forEach { id ->
                 updateWidget(appContext, manager, id)
             }
+            CalendarLockScreenWidgetProvider.refreshAll(appContext)
         }
     }
 }

@@ -36,6 +36,7 @@ object FeatureCatalog {
     const val ID_TCB_SUMMARY = "tcb_summary"
     const val ID_STORAGE_MANAGER = "storage_manager"
     const val ID_CALENDAR = "calendar"
+    const val ID_BANK_QR = "bank_qr"
     const val DEFAULT_ASSET_PATH = "config/menu_items_config.jsonc"
 
     fun load(context: Context, assetPath: String = DEFAULT_ASSET_PATH): List<FeatureItem> {

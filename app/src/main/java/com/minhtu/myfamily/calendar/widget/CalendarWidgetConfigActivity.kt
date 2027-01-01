@@ -164,24 +164,223 @@ class CalendarWidgetConfigActivity : AppCompatActivity() {
     }
 
     private fun renderPreview() {
-        // Lưu tạm settings hiện tại để render RemoteViews trực tiếp mà không làm thay đổi màn hình chính trước khi bấm Lưu
-        val previous = CalendarWidgetPrefs.getSettings(this, appWidgetId)
         val previewSettings = CalendarWidgetSettings(
             themeMode = themeMode,
             bgOpacityPercent = bgOpacityPercent,
             markerStyle = markerStyle
         )
-        CalendarWidgetPrefs.saveSettings(this, appWidgetId, previewSettings)
-        val options = Bundle().apply {
-            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 320)
-            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 360)
-        }
-        val remoteViews = CalendarWidgetRenderer.buildRemoteViews(this, appWidgetId, options)
-        CalendarWidgetPrefs.saveSettings(this, appWidgetId, previous)
+        val palette = CalendarWidgetRenderer.resolvePalette(this, previewSettings)
+        val today = com.minhtu.myfamily.calendar.EventReminderScheduler.todaySolarDate()
+        val lunarToday = com.minhtu.myfamily.calendar.VietnameseLunarCalendar.solarToLunar(
+            today.day,
+            today.month,
+            today.year
+        )
+        val allEvents = com.minhtu.myfamily.calendar.CalendarEventDbHelper.getInstance(this).getAllEvents()
 
         flWidgetPreviewHost.removeAllViews()
-        val applied = remoteViews.apply(this, flWidgetPreviewHost)
-        flWidgetPreviewHost.addView(applied)
+        val preview = layoutInflater.inflate(R.layout.widget_calendar, flWidgetPreviewHost, false)
+
+        // Background + opacity
+        preview.findViewById<android.widget.ImageView>(R.id.ivWidgetBg).apply {
+            setImageResource(R.drawable.bg_widget_rounded)
+            setColorFilter(androidx.core.graphics.ColorUtils.setAlphaComponent(palette.bgBaseColor, 255))
+            imageAlpha = Color.alpha(palette.bgBaseColor)
+        }
+
+        // Header badge
+        preview.findViewById<android.widget.ImageView>(R.id.ivHeaderBadgeBg).apply {
+            setImageResource(R.drawable.bg_widget_badge)
+            setColorFilter(androidx.core.graphics.ColorUtils.setAlphaComponent(palette.primarySoftColor, 255))
+            imageAlpha = Color.alpha(palette.primarySoftColor)
+        }
+        preview.findViewById<TextView>(R.id.tvWidgetBadgeMonth).apply {
+            text = "THG ${today.month}"
+            setTextColor(palette.primaryColor)
+        }
+        preview.findViewById<TextView>(R.id.tvWidgetBadgeDay).apply {
+            text = today.day.toString()
+            setTextColor(palette.textPrimary)
+        }
+
+        // Header text
+        preview.findViewById<TextView>(R.id.tvWidgetMonthTitle).apply {
+            text = "Tháng ${today.month}, ${today.year}"
+            setTextColor(palette.textPrimary)
+        }
+        preview.findViewById<TextView>(R.id.tvWidgetLunarSubtitle).apply {
+            text = "${lunarToday.day}/${lunarToday.month} âm • ${com.minhtu.myfamily.calendar.VietnameseLunarCalendar.canChiYear(lunarToday.year)}"
+            setTextColor(palette.textSecondary)
+        }
+
+        // Soft circular '+' button
+        preview.findViewById<android.widget.ImageView>(R.id.ivWidgetAddBg).apply {
+            setImageResource(R.drawable.bg_widget_circle)
+            setColorFilter(androidx.core.graphics.ColorUtils.setAlphaComponent(palette.primarySoftColor, 255))
+            imageAlpha = Color.alpha(palette.primarySoftColor)
+        }
+        preview.findViewById<android.widget.ImageView>(R.id.btnWidgetAdd).setColorFilter(palette.primaryColor)
+
+        // Native weekday header + Mini calendar + legend
+        val weekdayIds = intArrayOf(
+            R.id.tvWd0, R.id.tvWd1, R.id.tvWd2, R.id.tvWd3, R.id.tvWd4, R.id.tvWd5, R.id.tvWd6
+        )
+        for (col in 0 until 7) {
+            preview.findViewById<TextView>(weekdayIds[col]).setTextColor(
+                if (col == 6) palette.sundayColor else palette.textSecondary
+            )
+        }
+        val selectedDate = CalendarWidgetPrefs.getSelectedDate(this, appWidgetId, fallback = today)
+        val lunarSelected = com.minhtu.myfamily.calendar.VietnameseLunarCalendar.solarToLunar(
+            selectedDate.day,
+            selectedDate.month,
+            selectedDate.year
+        )
+        preview.findViewById<android.widget.ImageView>(R.id.ivWidgetMiniCalendar).setImageBitmap(
+            CalendarWidgetRenderer.renderMiniCalendarBitmap(
+                context = this,
+                today = today,
+                selectedDate = selectedDate,
+                allEvents = allEvents,
+                palette = palette,
+                markerStyle = previewSettings.markerStyle,
+                widthDp = 290
+            )
+        )
+        preview.findViewById<android.widget.ImageView>(R.id.ivLegendLunarDot)
+            .setColorFilter(androidx.core.graphics.ColorUtils.setAlphaComponent(palette.lunarAccent, 255))
+        preview.findViewById<android.widget.ImageView>(R.id.ivLegendSolarDot)
+            .setColorFilter(androidx.core.graphics.ColorUtils.setAlphaComponent(palette.primaryColor, 255))
+        preview.findViewById<TextView>(R.id.tvLegendLunar).setTextColor(palette.textSecondary)
+        preview.findViewById<TextView>(R.id.tvLegendSolar).setTextColor(palette.textSecondary)
+        preview.findViewById<TextView>(R.id.tvWidgetSelectedHint).apply {
+            text = "%02d/%02d • %02d/%02d ÂL".format(selectedDate.day, selectedDate.month, lunarSelected.day, lunarSelected.month)
+            setTextColor(palette.primaryColor)
+        }
+        preview.findViewById<android.widget.ImageView>(R.id.ivWidgetDivider).setBackgroundColor(palette.borderColor)
+
+        // Events preview (real events or empty state)
+        val todayEvents = ArrayList<Pair<com.minhtu.myfamily.calendar.CalendarEvent, com.minhtu.myfamily.calendar.SolarDate>>()
+        val upcomingEvents = ArrayList<Triple<com.minhtu.myfamily.calendar.CalendarEvent, com.minhtu.myfamily.calendar.SolarDate, Int>>()
+        allEvents.forEach { event ->
+            val next = com.minhtu.myfamily.calendar.VietnameseLunarCalendar.getNextOccurrence(event, today) ?: return@forEach
+            val days = com.minhtu.myfamily.calendar.VietnameseLunarCalendar.daysBetween(today, next)
+            if (days == 0) todayEvents.add(event to next)
+            else if (days > 0) upcomingEvents.add(Triple(event, next, days))
+        }
+        upcomingEvents.sortWith(compareBy<Triple<com.minhtu.myfamily.calendar.CalendarEvent, com.minhtu.myfamily.calendar.SolarDate, Int>> { it.third }.thenBy { it.first.title.lowercase() })
+
+        val llEmpty = preview.findViewById<android.widget.LinearLayout>(R.id.llWidgetEmpty)
+        val llTodayGroup = preview.findViewById<android.widget.LinearLayout>(R.id.llTodayGroup)
+        val llUpcomingGroup = preview.findViewById<android.widget.LinearLayout>(R.id.llUpcomingGroup)
+        val llTodayList = preview.findViewById<android.widget.LinearLayout>(R.id.llTodayList)
+        val llUpcomingList = preview.findViewById<android.widget.LinearLayout>(R.id.llUpcomingList)
+
+        if (todayEvents.isEmpty() && upcomingEvents.isEmpty()) {
+            llTodayGroup.visibility = android.view.View.GONE
+            llUpcomingGroup.visibility = android.view.View.GONE
+            llEmpty.visibility = android.view.View.VISIBLE
+            llEmpty.layoutParams = android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            val pad = DesignSystem.dp(this, 18f)
+            llEmpty.setPadding(0, pad, 0, pad)
+            preview.findViewById<android.widget.ImageView>(R.id.ivWidgetEmptyBadgeBg).apply {
+                setImageResource(R.drawable.bg_widget_badge)
+                setColorFilter(androidx.core.graphics.ColorUtils.setAlphaComponent(palette.primarySoftColor, 255))
+                imageAlpha = Color.alpha(palette.primarySoftColor)
+            }
+            preview.findViewById<android.widget.ImageView>(R.id.ivWidgetEmptyIcon).setColorFilter(palette.primaryColor)
+            preview.findViewById<TextView>(R.id.tvWidgetEmptyTitle).setTextColor(palette.textPrimary)
+            preview.findViewById<TextView>(R.id.tvWidgetEmptySubtitle).setTextColor(palette.textSecondary)
+        } else {
+            llEmpty.visibility = android.view.View.GONE
+            if (todayEvents.isNotEmpty()) {
+                llTodayGroup.visibility = android.view.View.VISIBLE
+                preview.findViewById<TextView>(R.id.tvTodayGroupLabel).setTextColor(palette.primaryColor)
+                preview.findViewById<TextView>(R.id.tvTodayGroupCount).apply {
+                    text = todayEvents.size.toString()
+                    setTextColor(palette.textMuted)
+                }
+                todayEvents.take(2).forEach { (ev, occ) ->
+                    llTodayList.addView(buildPreviewEventRow(llTodayList, ev, occ, 0, palette, true))
+                }
+            } else {
+                llTodayGroup.visibility = android.view.View.GONE
+            }
+            if (upcomingEvents.isNotEmpty()) {
+                llUpcomingGroup.visibility = android.view.View.VISIBLE
+                preview.findViewById<TextView>(R.id.tvUpcomingGroupLabel).setTextColor(palette.textSecondary)
+                preview.findViewById<TextView>(R.id.tvUpcomingGroupCount).apply {
+                    text = upcomingEvents.size.toString()
+                    setTextColor(palette.textMuted)
+                }
+                upcomingEvents.take(2).forEach { (ev, occ, days) ->
+                    llUpcomingList.addView(buildPreviewEventRow(llUpcomingList, ev, occ, days, palette, false))
+                }
+            } else {
+                llUpcomingGroup.visibility = android.view.View.GONE
+            }
+        }
+
+        // Let preview wrap content naturally
+        val lp = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT
+        )
+        flWidgetPreviewHost.addView(preview, lp)
+    }
+
+    private fun buildPreviewEventRow(
+        parent: android.widget.LinearLayout,
+        event: com.minhtu.myfamily.calendar.CalendarEvent,
+        occ: com.minhtu.myfamily.calendar.SolarDate,
+        daysUntil: Int,
+        palette: WidgetPalette,
+        isToday: Boolean
+    ): android.view.View {
+        val row = layoutInflater.inflate(R.layout.widget_calendar_event_item, parent, false)
+        val isLunar = event.calendarType == com.minhtu.myfamily.calendar.CalendarType.LUNAR
+        val badgeBg = if (isLunar) palette.lunarSoft else palette.primarySoftColor
+        val badgeFg = if (isLunar) palette.lunarAccent else palette.primaryColor
+
+        row.findViewById<android.widget.ImageView>(R.id.ivItemBg).apply {
+            setImageResource(R.drawable.bg_widget_item)
+            setColorFilter(androidx.core.graphics.ColorUtils.setAlphaComponent(palette.itemBgColor, 255))
+            imageAlpha = Color.alpha(palette.itemBgColor)
+        }
+        row.findViewById<android.widget.ImageView>(R.id.ivItemDateBadgeBg).apply {
+            setImageResource(R.drawable.bg_widget_badge)
+            setColorFilter(androidx.core.graphics.ColorUtils.setAlphaComponent(badgeBg, 255))
+            imageAlpha = Color.alpha(badgeBg)
+        }
+        row.findViewById<TextView>(R.id.tvItemDay).apply {
+            text = occ.day.toString()
+            setTextColor(badgeFg)
+        }
+        row.findViewById<TextView>(R.id.tvItemType).apply {
+            text = if (isLunar) "ÂL" else "DL"
+            setTextColor(badgeFg)
+        }
+        row.findViewById<TextView>(R.id.tvItemTitle).apply {
+            text = event.title
+            setTextColor(palette.textPrimary)
+        }
+        val lunar = com.minhtu.myfamily.calendar.VietnameseLunarCalendar.solarToLunar(occ.day, occ.month, occ.year)
+        row.findViewById<TextView>(R.id.tvItemSubtitle).apply {
+            text = "%02d/%02d • %02d/%02d ÂL".format(occ.day, occ.month, lunar.day, lunar.month)
+            setTextColor(palette.textSecondary)
+        }
+        row.findViewById<TextView>(R.id.tvItemCountdown).apply {
+            text = when (daysUntil) {
+                0 -> "Hôm nay"
+                1 -> "Ngày mai"
+                else -> "Còn $daysUntil ngày"
+            }
+            setTextColor(if (isToday) palette.primaryColor else badgeFg)
+        }
+        return row
     }
 
     private fun styleToggle(button: MaterialButton, selected: Boolean) {

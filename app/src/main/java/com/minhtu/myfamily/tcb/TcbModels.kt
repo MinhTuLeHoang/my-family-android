@@ -6,10 +6,17 @@ enum class TcbDirection {
 }
 
 enum class TcbFilterPeriod {
-    TODAY,
-    THIS_MONTH,
-    ALL
+    CUSTOM,
+    DAY,
+    MONTH,
+    YEAR
 }
+
+data class TcbDateRange(
+    val fromMillis: Long,
+    val toMillis: Long,
+    val fromExclusive: Boolean = false
+)
 
 data class TcbTransaction(
     val id: String,
@@ -23,11 +30,26 @@ data class TcbTransaction(
     val sourcePackage: String
 )
 
+data class TcbWithdrawal(
+    val id: String,
+    val amount: Long,
+    val note: String = "",
+    val createdAtMillis: Long,
+    val accountHint: String = ""
+)
+
 data class TcbPeriodSummary(
     val totalIn: Long,
     val totalOut: Long,
     val net: Long,
     val countIn: Int,
     val countOut: Int,
-    val latestBalance: Long?
+    val latestBalance: Long?,
+    val inferredInCount: Int = 0,
+    val inferredOutCount: Int = 0,
+    val inferredInTotal: Long = 0L,
+    val inferredOutTotal: Long = 0L,
+    val withdrawalMatchedTotal: Long = 0L,
+    val withdrawalPendingTotal: Long = 0L,
+    val withdrawalCount: Int = 0
 )

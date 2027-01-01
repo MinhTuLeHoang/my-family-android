@@ -4,14 +4,13 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
-import java.util.Calendar
 
 class TcbDbHelper(context: Context) :
     SQLiteOpenHelper(context, DB_NAME, null, DB_VERSION) {
 
     companion object {
         private const val DB_NAME = "tcb_transactions.db"
-        private const val DB_VERSION = 1
+        private const val DB_VERSION = 2
 
         private const val TABLE_TRANSACTIONS = "tcb_transactions"
         private const val COL_ID = "id"
@@ -23,6 +22,13 @@ class TcbDbHelper(context: Context) :
         private const val COL_RAW_TEXT = "raw_text"
         private const val COL_OCCURRED_AT = "occurred_at_millis"
         private const val COL_SOURCE_PACKAGE = "source_package"
+
+        private const val TABLE_WITHDRAWALS = "tcb_withdrawals"
+        private const val COL_WITHDRAWAL_ID = "id"
+        private const val COL_WITHDRAWAL_AMOUNT = "amount"
+        private const val COL_WITHDRAWAL_NOTE = "note"
+        private const val COL_WITHDRAWAL_CREATED_AT = "created_at_millis"
+        private const val COL_WITHDRAWAL_ACCOUNT_HINT = "account_hint"
 
         @Volatile
         private var instance: TcbDbHelper? = null
@@ -53,9 +59,31 @@ class TcbDbHelper(context: Context) :
         db.execSQL(
             "CREATE INDEX IF NOT EXISTS idx_tcb_occurred_at ON $TABLE_TRANSACTIONS ($COL_OCCURRED_AT DESC)"
         )
+        createWithdrawalsTable(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            createWithdrawalsTable(db)
+        }
+    }
+
+    private fun createWithdrawalsTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS $TABLE_WITHDRAWALS (
+                $COL_WITHDRAWAL_ID TEXT PRIMARY KEY,
+                $COL_WITHDRAWAL_AMOUNT INTEGER NOT NULL,
+                $COL_WITHDRAWAL_NOTE TEXT NOT NULL DEFAULT '',
+                $COL_WITHDRAWAL_CREATED_AT INTEGER NOT NULL,
+                $COL_WITHDRAWAL_ACCOUNT_HINT TEXT NOT NULL DEFAULT ''
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS idx_tcb_withdrawals_created_at ON $TABLE_WITHDRAWALS ($COL_WITHDRAWAL_CREATED_AT DESC)"
+        )
+    }
 
     /**
      * Inserts the transaction if its dedup ID does not already exist.
@@ -82,15 +110,22 @@ class TcbDbHelper(context: Context) :
         return rowId != -1L
     }
 
-    fun getByPeriod(period: TcbFilterPeriod): List<TcbTransaction> {
-        val minMillis = when (period) {
-            TcbFilterPeriod.TODAY -> startOfTodayMillis()
-            TcbFilterPeriod.THIS_MONTH -> startOfMonthMillis()
-            TcbFilterPeriod.ALL -> 0L
+    fun getByRange(range: TcbDateRange): List<TcbTransaction> {
+        val clauses = mutableListOf<String>()
+        val args = mutableListOf<String>()
+        if (range.fromMillis > 0L) {
+            val op = if (range.fromExclusive) ">" else ">="
+            clauses.add("$COL_OCCURRED_AT $op ?")
+            args.add(range.fromMillis.toString())
         }
+        if (range.toMillis > 0L) {
+            clauses.add("$COL_OCCURRED_AT <= ?")
+            args.add(range.toMillis.toString())
+        }
+        val selection = if (clauses.isNotEmpty()) clauses.joinToString(" AND ") else null
+        val selectionArgs = if (args.isNotEmpty()) args.toTypedArray() else null
+
         val results = mutableListOf<TcbTransaction>()
-        val selection = if (minMillis > 0L) "$COL_OCCURRED_AT >= ?" else null
-        val selectionArgs = if (minMillis > 0L) arrayOf(minMillis.toString()) else null
         readableDatabase.query(
             TABLE_TRANSACTIONS,
             null,
@@ -132,6 +167,35 @@ class TcbDbHelper(context: Context) :
         return results
     }
 
+    /**
+     * Returns the most recent known balanceAfter per account strictly before the given range
+     * (or at/before when range.fromExclusive is true) so balance gaps across checkpoints are detected.
+     */
+    fun getLatestBalancesBefore(range: TcbDateRange): Map<String, Long> {
+        if (range.fromMillis <= 0L) return emptyMap()
+        val op = if (range.fromExclusive) "<=" else "<"
+        val balances = mutableMapOf<String, Long>()
+        readableDatabase.query(
+            TABLE_TRANSACTIONS,
+            arrayOf(COL_ACCOUNT_HINT, COL_BALANCE_AFTER),
+            "$COL_BALANCE_AFTER IS NOT NULL AND $COL_OCCURRED_AT $op ?",
+            arrayOf(range.fromMillis.toString()),
+            null,
+            null,
+            "$COL_OCCURRED_AT DESC"
+        ).use { cursor ->
+            val accountIdx = cursor.getColumnIndexOrThrow(COL_ACCOUNT_HINT)
+            val balanceIdx = cursor.getColumnIndexOrThrow(COL_BALANCE_AFTER)
+            while (cursor.moveToNext()) {
+                val accountKey = cursor.getString(accountIdx).trim()
+                if (accountKey !in balances && !cursor.isNull(balanceIdx)) {
+                    balances[accountKey] = cursor.getLong(balanceIdx)
+                }
+            }
+        }
+        return balances
+    }
+
     fun deleteById(id: String) {
         writableDatabase.delete(TABLE_TRANSACTIONS, "$COL_ID = ?", arrayOf(id))
     }
@@ -140,22 +204,68 @@ class TcbDbHelper(context: Context) :
         writableDatabase.delete(TABLE_TRANSACTIONS, null, null)
     }
 
-    private fun startOfTodayMillis(): Long {
-        return Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
+    fun insertWithdrawal(withdrawal: TcbWithdrawal) {
+        val values = ContentValues().apply {
+            put(COL_WITHDRAWAL_ID, withdrawal.id)
+            put(COL_WITHDRAWAL_AMOUNT, withdrawal.amount)
+            put(COL_WITHDRAWAL_NOTE, withdrawal.note)
+            put(COL_WITHDRAWAL_CREATED_AT, withdrawal.createdAtMillis)
+            put(COL_WITHDRAWAL_ACCOUNT_HINT, withdrawal.accountHint)
+        }
+        writableDatabase.insertWithOnConflict(
+            TABLE_WITHDRAWALS,
+            null,
+            values,
+            SQLiteDatabase.CONFLICT_REPLACE
+        )
     }
 
-    private fun startOfMonthMillis(): Long {
-        return Calendar.getInstance().apply {
-            set(Calendar.DAY_OF_MONTH, 1)
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
+    fun getWithdrawalsByRange(range: TcbDateRange): List<TcbWithdrawal> {
+        val clauses = mutableListOf<String>()
+        val args = mutableListOf<String>()
+        if (range.fromMillis > 0L) {
+            val op = if (range.fromExclusive) ">" else ">="
+            clauses.add("$COL_WITHDRAWAL_CREATED_AT $op ?")
+            args.add(range.fromMillis.toString())
+        }
+        if (range.toMillis > 0L) {
+            clauses.add("$COL_WITHDRAWAL_CREATED_AT <= ?")
+            args.add(range.toMillis.toString())
+        }
+        val selection = if (clauses.isNotEmpty()) clauses.joinToString(" AND ") else null
+        val selectionArgs = if (args.isNotEmpty()) args.toTypedArray() else null
+
+        val results = mutableListOf<TcbWithdrawal>()
+        readableDatabase.query(
+            TABLE_WITHDRAWALS,
+            null,
+            selection,
+            selectionArgs,
+            null,
+            null,
+            "$COL_WITHDRAWAL_CREATED_AT ASC"
+        ).use { cursor ->
+            val idIdx = cursor.getColumnIndexOrThrow(COL_WITHDRAWAL_ID)
+            val amountIdx = cursor.getColumnIndexOrThrow(COL_WITHDRAWAL_AMOUNT)
+            val noteIdx = cursor.getColumnIndexOrThrow(COL_WITHDRAWAL_NOTE)
+            val timeIdx = cursor.getColumnIndexOrThrow(COL_WITHDRAWAL_CREATED_AT)
+            val accountIdx = cursor.getColumnIndexOrThrow(COL_WITHDRAWAL_ACCOUNT_HINT)
+            while (cursor.moveToNext()) {
+                results.add(
+                    TcbWithdrawal(
+                        id = cursor.getString(idIdx),
+                        amount = cursor.getLong(amountIdx),
+                        note = cursor.getString(noteIdx),
+                        createdAtMillis = cursor.getLong(timeIdx),
+                        accountHint = cursor.getString(accountIdx)
+                    )
+                )
+            }
+        }
+        return results
+    }
+
+    fun deleteWithdrawalById(id: String) {
+        writableDatabase.delete(TABLE_WITHDRAWALS, "$COL_WITHDRAWAL_ID = ?", arrayOf(id))
     }
 }

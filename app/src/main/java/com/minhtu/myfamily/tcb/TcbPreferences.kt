@@ -11,6 +11,7 @@ object TcbPreferences {
     private const val PREFS_NAME = "tcb_prefs"
     private const val KEY_SOURCE_PACKAGE = "source_package"
     private const val KEY_SOURCE_LABEL = "source_label"
+    private const val KEY_LAST_CHECKPOINT_MILLIS = "last_summary_checkpoint_millis"
 
     fun getSelectedPackage(context: Context): String? {
         val pkg = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -31,6 +32,19 @@ object TcbPreferences {
             .edit()
             .putString(KEY_SOURCE_PACKAGE, packageName.trim())
             .putString(KEY_SOURCE_LABEL, appLabel.trim())
+            .apply()
+    }
+
+    fun getLastSummaryCheckpointMillis(context: Context): Long {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getLong(KEY_LAST_CHECKPOINT_MILLIS, 0L)
+            .coerceAtLeast(0L)
+    }
+
+    fun setLastSummaryCheckpointMillis(context: Context, timestampMillis: Long) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putLong(KEY_LAST_CHECKPOINT_MILLIS, timestampMillis.coerceAtLeast(0L))
             .apply()
     }
 }

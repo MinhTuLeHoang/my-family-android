@@ -17,12 +17,12 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:paddingStart="12dp"
-        android:paddingTop="10dp"
-        android:paddingEnd="12dp"
-        android:paddingBottom="10dp">
+        android:paddingStart="14dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="12dp">
 
-        <!-- Header -->
+        <!-- Header matching UI proposal (NO gear icon!) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -39,8 +39,8 @@
 
                 <!-- Mini Calendar Icon Badge -->
                 <FrameLayout
-                    android:layout_width="36dp"
-                    android:layout_height="36dp">
+                    android:layout_width="38dp"
+                    android:layout_height="38dp">
 
                     <ImageView
                         android:id="@+id/ivHeaderBadgeBg"
@@ -64,7 +64,7 @@
                             android:ellipsize="end"
                             android:maxLines="1"
                             android:text="THG 12"
-                            android:textSize="7sp"
+                            android:textSize="7.5sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -73,7 +73,7 @@
                             android:layout_height="wrap_content"
                             android:includeFontPadding="false"
                             android:text="31"
-                            android:textSize="13sp"
+                            android:textSize="13.5sp"
                             android:textStyle="bold" />
                     </LinearLayout>
                 </FrameLayout>
@@ -81,7 +81,7 @@
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="9dp"
+                    android:layout_marginStart="10dp"
                     android:layout_weight="1"
                     android:orientation="vertical">
 
@@ -92,7 +92,7 @@
                         android:ellipsize="end"
                         android:maxLines="1"
                         android:text="Tháng 12, 2026"
-                        android:textSize="14sp"
+                        android:textSize="15sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -102,85 +102,252 @@
                         android:ellipsize="end"
                         android:maxLines="1"
                         android:text="23/11 âm • Bính Ngọ"
-                        android:textSize="11sp" />
+                        android:textSize="11.5sp" />
                 </LinearLayout>
             </LinearLayout>
 
-            <ImageButton
-                android:id="@+id/btnWidgetSettings"
+            <!-- Soft circular '+' button matching proposal -->
+            <FrameLayout
+                android:id="@+id/flWidgetAddButton"
                 android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:background="@android:color/transparent"
-                android:contentDescription="Cài đặt tiện ích"
-                android:padding="6dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_settings" />
+                android:layout_height="32dp">
 
-            <ImageButton
-                android:id="@+id/btnWidgetAdd"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:background="@android:color/transparent"
-                android:contentDescription="Thêm sự kiện"
-                android:padding="5dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_add" />
+                <ImageView
+                    android:id="@+id/ivWidgetAddBg"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@null"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/bg_widget_circle" />
+
+                <ImageView
+                    android:id="@+id/btnWidgetAdd"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="Thêm sự kiện"
+                    android:src="@drawable/ic_add" />
+            </FrameLayout>
         </LinearLayout>
 
-        <!-- Mini Monthly Calendar Bitmap -->
-        <ImageView
-            android:id="@+id/ivWidgetMiniCalendar"
+        <!-- Native Weekday Header (aligned 1:1 with touch grid & bitmap below) -->
+        <LinearLayout
+            android:id="@+id/llWidgetWeekdays"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal"
+            android:weightSum="7">
+
+            <TextView
+                android:id="@+id/tvWd0"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="T2"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvWd1"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="T3"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvWd2"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="T4"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvWd3"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="T5"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvWd4"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="T6"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvWd5"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="T7"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvWd6"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="CN"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Mini Monthly Calendar Bitmap + Interactive 7-col Touch Overlay -->
+        <FrameLayout
+            android:id="@+id/flWidgetCalendarFrame"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp">
+
+            <ImageView
+                android:id="@+id/ivWidgetMiniCalendar"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="Lưới lịch âm dương tháng hiện tại"
+                android:scaleType="fitXY" />
+
+            <LinearLayout
+                android:id="@+id/llCalendarTouchGrid"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </FrameLayout>
+
+        <!-- Subtle Legend Bar + Selected Day Readout matching proposal -->
+        <LinearLayout
+            android:id="@+id/llWidgetLegend"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:adjustViewBounds="true"
-            android:contentDescription="Lưới lịch âm dương tháng hiện tại"
-            android:scaleType="fitCenter" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp">
+
+            <ImageView
+                android:id="@+id/ivLegendLunarDot"
+                android:layout_width="7dp"
+                android:layout_height="7dp"
+                android:contentDescription="@null"
+                android:src="@drawable/bg_widget_circle" />
+
+            <TextView
+                android:id="@+id/tvLegendLunar"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="5dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Âm lịch"
+                android:textSize="10.5sp" />
+
+            <ImageView
+                android:id="@+id/ivLegendSolarDot"
+                android:layout_width="7dp"
+                android:layout_height="7dp"
+                android:layout_marginStart="12dp"
+                android:contentDescription="@null"
+                android:src="@drawable/bg_widget_circle" />
+
+            <TextView
+                android:id="@+id/tvLegendSolar"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="5dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Dương lịch"
+                android:textSize="10.5sp" />
+
+            <TextView
+                android:id="@+id/tvWidgetSelectedHint"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="31/12 • 23/11 ÂL"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
 
         <ImageView
             android:id="@+id/ivWidgetDivider"
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:layout_marginTop="6dp"
-            android:layout_marginBottom="6dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="8dp"
             android:contentDescription="@null" />
 
-        <!-- Empty State (shown only when BOTH Today and Upcoming are empty) -->
+        <!-- Empty State (centered in remaining vertical space, soft icon badge matching proposal) -->
         <LinearLayout
             android:id="@+id/llWidgetEmpty"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="0dp"
+            android:layout_weight="1"
             android:gravity="center"
             android:orientation="vertical"
             android:paddingTop="8dp"
             android:paddingBottom="8dp"
             android:visibility="gone">
 
-            <ImageView
-                android:id="@+id/ivWidgetEmptyIcon"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:contentDescription="Không có sự kiện"
-                android:src="@drawable/ic_widget_empty_calendar" />
+            <FrameLayout
+                android:layout_width="44dp"
+                android:layout_height="44dp">
+
+                <ImageView
+                    android:id="@+id/ivWidgetEmptyBadgeBg"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@null"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/bg_widget_badge" />
+
+                <ImageView
+                    android:id="@+id/ivWidgetEmptyIcon"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="Không có sự kiện"
+                    android:src="@drawable/ic_widget_empty_calendar" />
+            </FrameLayout>
 
             <TextView
                 android:id="@+id/tvWidgetEmptyTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:layout_marginTop="8dp"
                 android:gravity="center"
                 android:text="Không có sự kiện nào cả"
-                android:textSize="12sp"
+                android:textSize="13sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tvWidgetEmptySubtitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
+                android:layout_marginTop="2dp"
                 android:gravity="center"
-                android:text="Nhấn để thêm ngày giỗ hoặc sinh nhật"
-                android:textSize="10sp" />
+                android:text="Nhấn dấu + để thêm ngày giỗ hoặc sinh nhật"
+                android:textSize="11sp" />
         </LinearLayout>
 
         <!-- Group 1: Today (hidden when empty) -->
@@ -194,7 +361,7 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="3dp"
+                android:layout_marginBottom="4dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -204,7 +371,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="HÔM NAY"
-                    android:textSize="10sp"
+                    android:textSize="10.5sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -212,7 +379,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="1"
-                    android:textSize="10sp" />
+                    android:textSize="10.5sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -234,7 +401,7 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="3dp"
+                android:layout_marginBottom="4dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -244,7 +411,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="SẮP TỚI"
-                    android:textSize="10sp"
+                    android:textSize="10.5sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -252,7 +419,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="2"
-                    android:textSize="10sp" />
+                    android:textSize="10.5sp" />
             </LinearLayout>
 
             <LinearLayout
