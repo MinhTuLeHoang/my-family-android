@@ -3,6 +3,7 @@
     android:configure="com.minhtu.myfamily.calendar.widget.CalendarWidgetConfigActivity"
     android:description="@string/widget_calendar_description"
     android:initialLayout="@layout/widget_calendar"
+    android:previewLayout="@layout/widget_calendar_preview"
     android:minWidth="250dp"
     android:minHeight="250dp"
     android:minResizeWidth="180dp"
