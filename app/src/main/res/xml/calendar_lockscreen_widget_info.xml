@@ -2,6 +2,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_lockscreen_description"
     android:initialLayout="@layout/widget_calendar_lockscreen"
+    android:previewLayout="@layout/widget_calendar_lockscreen_preview"
     android:minWidth="180dp"
     android:minHeight="80dp"
     android:minResizeWidth="140dp"
