@@ -20,7 +20,8 @@
         <LinearLayout
             android:id="@+id/llDateBadge"
             android:layout_width="54dp"
-            android:layout_height="54dp"
+            android:layout_height="wrap_content"
+            android:minHeight="54dp"
             android:gravity="center"
             android:orientation="vertical"
             android:padding="4dp">

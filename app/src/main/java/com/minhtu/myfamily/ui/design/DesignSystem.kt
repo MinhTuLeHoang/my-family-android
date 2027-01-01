@@ -21,6 +21,11 @@ import com.minhtu.myfamily.theme.ThemeManager
  */
 object DesignSystem {
 
+    const val LARGE_FONT_THRESHOLD = 1.2f
+
+    fun isLargeFont(context: Context): Boolean =
+        context.resources.configuration.fontScale >= LARGE_FONT_THRESHOLD
+
     fun dp(context: Context, value: Float): Int =
         (value * context.resources.displayMetrics.density + 0.5f).toInt()
 

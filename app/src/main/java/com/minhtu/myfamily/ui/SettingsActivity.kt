@@ -78,6 +78,19 @@ class SettingsActivity : AppCompatActivity() {
         tvStorageImages = findViewById(R.id.tvStorageImages)
         tvStorageOther = findViewById(R.id.tvStorageOther)
         storagePieChart = findViewById(R.id.storagePieChart)
+        if (com.minhtu.myfamily.ui.design.DesignSystem.isLargeFont(this)) {
+            val chartRow = findViewById<android.widget.LinearLayout>(R.id.llStorageChartRow)
+            val legend = findViewById<android.widget.LinearLayout>(R.id.llStorageLegend)
+            chartRow.orientation = android.widget.LinearLayout.VERTICAL
+            chartRow.gravity = android.view.Gravity.CENTER_HORIZONTAL
+            legend.layoutParams = android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginStart = 0
+                topMargin = com.minhtu.myfamily.ui.design.DesignSystem.dp(this@SettingsActivity, 14f)
+            }
+        }
         gridThemeOptions = findViewById(R.id.gridThemeOptions)
         buildThemeOptions()
 
