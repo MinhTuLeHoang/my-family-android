@@ -61,7 +61,8 @@ class DsTopBar @JvmOverloads constructor(
         get() = tvBadge.text
         set(value) {
             tvBadge.text = value
-            tvBadge.visibility = if (value.isNullOrBlank()) View.GONE else View.VISIBLE
+            val shouldShow = !value.isNullOrBlank() && !DesignSystem.isLargeFont(context)
+            tvBadge.visibility = if (shouldShow) View.VISIBLE else View.GONE
         }
 
     var showBack: Boolean
@@ -141,8 +142,13 @@ class DsTopBar @JvmOverloads constructor(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val canonicalHeight = DesignSystem.dp(context, 60f)
-        val exactHeightSpec = MeasureSpec.makeMeasureSpec(canonicalHeight, MeasureSpec.EXACTLY)
-        super.onMeasure(widthMeasureSpec, exactHeightSpec)
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        if (measuredHeight < canonicalHeight) {
+            super.onMeasure(
+                widthMeasureSpec,
+                MeasureSpec.makeMeasureSpec(canonicalHeight, MeasureSpec.EXACTLY)
+            )
+        }
     }
 
     fun applyTheme(appTheme: AppTheme = ThemeManager.getActiveTheme(context)) {

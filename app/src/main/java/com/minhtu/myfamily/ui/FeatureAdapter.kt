@@ -42,6 +42,18 @@ class FeatureAdapter(
             R.layout.item_feature_grid
         }
         val view = LayoutInflater.from(parent.context).inflate(layoutRes, parent, false)
+        if (viewType == VIEW_TYPE_GRID && com.minhtu.myfamily.ui.design.DesignSystem.isLargeFont(parent.context)) {
+            val card = view.findViewById<View>(R.id.cardTile)
+            val lp = card.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
+            if (lp != null) {
+                lp.height = ViewGroup.LayoutParams.WRAP_CONTENT
+                lp.dimensionRatio = null
+                card.layoutParams = lp
+            }
+            card.minimumHeight = com.minhtu.myfamily.ui.design.DesignSystem.dp(parent.context, 150f)
+            view.findViewById<TextView>(R.id.tvTitle).maxLines = 2
+            view.findViewById<TextView>(R.id.tvSubtitle).maxLines = 2
+        }
         return FeatureViewHolder(view)
     }
 

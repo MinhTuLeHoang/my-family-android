@@ -61,6 +61,8 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:includeFontPadding="false"
+                            android:ellipsize="end"
+                            android:maxLines="1"
                             android:text="THG 12"
                             android:textSize="7sp"
                             android:textStyle="bold" />
@@ -166,6 +168,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
+                android:gravity="center"
                 android:text="Không có sự kiện nào cả"
                 android:textSize="12sp"
                 android:textStyle="bold" />
@@ -175,6 +178,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="1dp"
+                android:gravity="center"
                 android:text="Nhấn để thêm ngày giỗ hoặc sinh nhật"
                 android:textSize="10sp" />
         </LinearLayout>
