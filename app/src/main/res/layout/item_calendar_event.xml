@@ -11,11 +11,18 @@
     app:strokeWidth="1dp">
 
     <LinearLayout
+        android:id="@+id/llEventCardRoot"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
+        android:orientation="vertical"
         android:padding="14dp">
+
+        <LinearLayout
+            android:id="@+id/llEventTopRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
         <LinearLayout
             android:id="@+id/llDateBadge"
@@ -105,5 +112,6 @@
             android:text="Còn 3 ngày"
             android:textSize="11sp"
             android:textStyle="bold" />
+        </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>
