@@ -26,6 +26,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.minhtu.myfamily.R
 import com.minhtu.myfamily.qr.widget.BankQrWidgetProvider
@@ -164,24 +166,85 @@ class BankQrListActivity : AppCompatActivity() {
         }.start()
     }
 
+    private fun createRoundedSheetRoot(ctx: Context): LinearLayout {
+        val topR = DesignSystem.dp(ctx, 28f).toFloat()
+        val padH = DesignSystem.dp(ctx, 20f)
+        return LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(padH, DesignSystem.dp(ctx, 12f), padH, DesignSystem.dp(ctx, 24f))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadii = floatArrayOf(topR, topR, topR, topR, 0f, 0f, 0f, 0f)
+                setColor(ContextCompat.getColor(ctx, R.color.surface_card))
+            }
+            addView(View(ctx).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    DesignSystem.dp(ctx, 40f),
+                    DesignSystem.dp(ctx, 4f)
+                ).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    bottomMargin = DesignSystem.dp(ctx, 16f)
+                }
+                background = DesignSystem.roundedBox(ctx, activeTheme.borderColor, cornerRadiusDp = 99f)
+            })
+        }
+    }
+
+    private fun presentSheet(sheet: BottomSheetDialog, content: View) {
+        sheet.setContentView(content)
+        sheet.show()
+        val bottomSheet = sheet.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+        bottomSheet?.setBackgroundColor(Color.TRANSPARENT)
+        bottomSheet?.let {
+            BottomSheetBehavior.from(it).state = BottomSheetBehavior.STATE_EXPANDED
+            BottomSheetBehavior.from(it).skipCollapsed = true
+        }
+    }
+
     private fun showSaveQrDialog(existing: BankQrItem?, decodedPayload: String) {
         val ctx = this@BankQrListActivity
+        val sheet = BottomSheetDialog(ctx)
         val parsed = if (existing == null && decodedPayload.isNotBlank()) {
             VietQrParser.parse(decodedPayload)
         } else {
             null
         }
         val qrColors = QrCodeHelper.computeThemeQrColors(activeTheme)
-        val padH = DesignSystem.dp(ctx, 20f)
+        val root = createRoundedSheetRoot(ctx)
 
-        val scroll = ScrollView(ctx)
-        val container = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(padH, DesignSystem.dp(ctx, 12f), padH, DesignSystem.dp(ctx, 8f))
+        // Header
+        root.addView(TextView(ctx).apply {
+            text = if (existing == null) "Lưu mã QR mới" else "Sửa thông tin mã QR"
+            textSize = 18.5f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(ContextCompat.getColor(ctx, R.color.text_primary))
+        })
+        root.addView(TextView(ctx).apply {
+            text = if (existing == null) {
+                "Mã QR đã được giải mã và vẽ lại đồng bộ theo chủ đề."
+            } else {
+                "Cập nhật thông tin hiển thị trên danh sách và tiện ích 4×2."
+            }
+            textSize = 12.5f
+            setTextColor(ContextCompat.getColor(ctx, R.color.text_secondary))
+            setPadding(0, DesignSystem.dp(ctx, 3f), 0, DesignSystem.dp(ctx, 14f))
+        })
+
+        val scroll = ScrollView(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+            isVerticalScrollBarEnabled = false
         }
-        scroll.addView(container)
+        val form = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        scroll.addView(form)
+        root.addView(scroll)
 
-        // Live preview of the re-rendered theme-synced QR
+        // Soft rounded QR preview card
         if (decodedPayload.isNotBlank()) {
             val previewWrap = LinearLayout(ctx).apply {
                 gravity = Gravity.CENTER
@@ -189,20 +252,20 @@ class BankQrListActivity : AppCompatActivity() {
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply {
-                    bottomMargin = DesignSystem.dp(ctx, 12f)
+                    bottomMargin = DesignSystem.dp(ctx, 14f)
                 }
             }
             val ivPreview = ImageView(ctx).apply {
-                val size = DesignSystem.dp(ctx, 148f)
+                val size = DesignSystem.dp(ctx, 144f)
                 layoutParams = LinearLayout.LayoutParams(size, size)
-                val p = DesignSystem.dp(ctx, 6f)
+                val p = DesignSystem.dp(ctx, 8f)
                 setPadding(p, p, p, p)
                 background = DesignSystem.roundedBox(
                     context = ctx,
                     fillColor = qrColors.bgColor,
                     strokeColor = activeTheme.borderColor,
-                    strokeWidthDp = 1f,
-                    cornerRadiusDp = 16f
+                    strokeWidthDp = 1.2f,
+                    cornerRadiusDp = 20f
                 )
             }
             runCatching {
@@ -215,25 +278,33 @@ class BankQrListActivity : AppCompatActivity() {
                 )
             }.onSuccess { ivPreview.setImageBitmap(it) }
             previewWrap.addView(ivPreview)
-            container.addView(previewWrap)
+            form.addView(previewWrap)
         }
 
-        fun createInput(hintText: String, initial: String): EditText {
-            return EditText(ctx).apply {
+        fun addLabeledInput(labelText: String, hintText: String, initial: String): EditText {
+            form.addView(TextView(ctx).apply {
+                text = labelText
+                textSize = 12f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(ctx, R.color.text_secondary))
+                setPadding(DesignSystem.dp(ctx, 2f), 0, 0, DesignSystem.dp(ctx, 4f))
+            })
+            val input = EditText(ctx).apply {
                 hint = hintText
                 setText(initial)
                 textSize = 14f
                 setSingleLine(true)
                 setTextColor(ContextCompat.getColor(ctx, R.color.text_primary))
                 setHintTextColor(ContextCompat.getColor(ctx, R.color.text_hint))
-                val pad = DesignSystem.dp(ctx, 12f)
-                setPadding(pad, pad, pad, pad)
+                val padH = DesignSystem.dp(ctx, 14f)
+                val padV = DesignSystem.dp(ctx, 11f)
+                setPadding(padH, padV, padH, padV)
                 background = DesignSystem.roundedBox(
                     context = ctx,
                     fillColor = activeTheme.surfaceSoftColor,
                     strokeColor = activeTheme.borderColor,
                     strokeWidthDp = 1f,
-                    cornerRadiusDp = 12f
+                    cornerRadiusDp = 14f
                 )
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -242,54 +313,99 @@ class BankQrListActivity : AppCompatActivity() {
                     bottomMargin = DesignSystem.dp(ctx, 10f)
                 }
             }
+            form.addView(input)
+            return input
         }
 
-        val etBankName = createInput(
-            "Tên ngân hàng (ví dụ: Techcombank, Vietcombank)",
+        val etBankName = addLabeledInput(
+            "Ngân hàng",
+            "Ví dụ: Techcombank, Vietcombank",
             existing?.bankName ?: parsed?.bankInfo?.displayName.orEmpty()
         )
-        val etAccountNumber = createInput(
+        val etAccountNumber = addLabeledInput(
             "Số tài khoản",
+            "Nhập số tài khoản nhận tiền",
             existing?.accountNumber ?: parsed?.accountNumber.orEmpty()
         )
-        val etAccountName = createInput(
-            "Tên chủ tài khoản (không bắt buộc)",
+        val etAccountName = addLabeledInput(
+            "Chủ tài khoản",
+            "Không bắt buộc",
             existing?.accountName ?: parsed?.accountName.orEmpty()
         )
-        val etLabel = createInput(
-            "Nhãn gợi nhớ (ví dụ: Tiền hàng, Cá nhân)",
+        val etLabel = addLabeledInput(
+            "Nhãn gợi nhớ",
+            "Ví dụ: Tiền hàng, Cá nhân",
             existing?.label.orEmpty()
         )
         val etPayload = if (decodedPayload.isBlank()) {
-            createInput("Nội dung QR (dán chuỗi VietQR)", "")
+            addLabeledInput("Nội dung QR", "Dán chuỗi VietQR", "")
         } else {
             null
         }
 
         val cbDefault = CheckBox(ctx).apply {
-            text = "Đặt làm mã QR mặc định trên widget"
+            text = "Đặt làm mã QR mặc định trên tiện ích"
             textSize = 13f
             setTextColor(ContextCompat.getColor(ctx, R.color.text_primary))
             isChecked = existing?.isDefault ?: (db.getAll().isEmpty())
             buttonTintList = ColorStateList.valueOf(activeTheme.primaryColor)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = DesignSystem.dp(ctx, 2f)
+                bottomMargin = DesignSystem.dp(ctx, 4f)
+            }
+        }
+        form.addView(cbDefault)
+
+        // Pill action buttons row
+        val actionsRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = DesignSystem.dp(ctx, 12f)
+            }
         }
 
-        container.addView(etBankName)
-        container.addView(etAccountNumber)
-        container.addView(etAccountName)
-        container.addView(etLabel)
-        if (etPayload != null) container.addView(etPayload)
-        container.addView(cbDefault)
+        val btnCancel = MaterialButton(ctx, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = "Hủy"
+            isAllCaps = false
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                DesignSystem.dp(ctx, 46f),
+                1f
+            ).apply {
+                marginEnd = DesignSystem.dp(ctx, 8f)
+            }
+            cornerRadius = DesignSystem.dp(ctx, 14f)
+            DesignSystem.styleOutlinedButton(this, activeTheme)
+            setOnClickListener { sheet.dismiss() }
+        }
 
-        AlertDialog.Builder(ctx)
-            .setTitle(if (existing == null) "Lưu mã QR mới" else "Sửa thông tin mã QR")
-            .setView(scroll)
-            .setNegativeButton("Hủy", null)
-            .setPositiveButton("Lưu") { _, _ ->
+        val btnSave = MaterialButton(ctx).apply {
+            text = "Lưu mã QR"
+            isAllCaps = false
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            backgroundTintList = ColorStateList.valueOf(activeTheme.primaryColor)
+            elevation = 0f
+            cornerRadius = DesignSystem.dp(ctx, 14f)
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                DesignSystem.dp(ctx, 46f),
+                1.4f
+            )
+            setOnClickListener {
                 val finalPayload = (etPayload?.text?.toString() ?: decodedPayload).trim()
                 if (finalPayload.isEmpty()) {
                     Toast.makeText(ctx, "Nội dung QR không được để trống.", Toast.LENGTH_SHORT).show()
-                    return@setPositiveButton
+                    return@setOnClickListener
                 }
                 val info = VietQrParser.parse(finalPayload)
                 val rawBankName = etBankName.text?.toString()?.trim().orEmpty()
@@ -321,23 +437,28 @@ class BankQrListActivity : AppCompatActivity() {
                 db.upsert(item)
                 BankQrWidgetProvider.refreshAll(ctx)
                 refreshList()
+                sheet.dismiss()
                 Toast.makeText(
                     ctx,
                     if (existing == null) "Đã lưu mã QR $bankName." else "Đã cập nhật mã QR $bankName.",
                     Toast.LENGTH_SHORT
                 ).show()
             }
-            .show()
+        }
+
+        actionsRow.addView(btnCancel)
+        actionsRow.addView(btnSave)
+        root.addView(actionsRow)
+
+        presentSheet(sheet, root)
     }
 
     private fun showEnlargedQrDialog(item: BankQrItem) {
         val ctx = this@BankQrListActivity
+        val sheet = BottomSheetDialog(ctx)
         val qrColors = QrCodeHelper.computeThemeQrColors(activeTheme)
-        val container = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
+        val root = createRoundedSheetRoot(ctx).apply {
             gravity = Gravity.CENTER_HORIZONTAL
-            val pad = DesignSystem.dp(ctx, 20f)
-            setPadding(pad, pad, pad, DesignSystem.dp(ctx, 12f))
         }
 
         val badgeColor = runCatching { Color.parseColor(item.brandColorHex) }
@@ -349,13 +470,13 @@ class BankQrListActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply {
-                bottomMargin = DesignSystem.dp(ctx, 12f)
+                bottomMargin = DesignSystem.dp(ctx, 14f)
             }
         }
         headerRow.addView(TextView(ctx).apply {
-            val size = DesignSystem.dp(ctx, 32f)
+            val size = DesignSystem.dp(ctx, 34f)
             layoutParams = LinearLayout.LayoutParams(size, size).apply {
-                marginEnd = DesignSystem.dp(ctx, 8f)
+                marginEnd = DesignSystem.dp(ctx, 10f)
             }
             gravity = Gravity.CENTER
             text = item.bankCode.take(4).ifBlank { "QR" }
@@ -369,11 +490,11 @@ class BankQrListActivity : AppCompatActivity() {
         })
         headerRow.addView(TextView(ctx).apply {
             text = item.bankName.ifBlank { item.label.ifBlank { "Mã QR nhận tiền" } }
-            textSize = 17f
+            textSize = 18f
             setTypeface(null, Typeface.BOLD)
             setTextColor(ContextCompat.getColor(ctx, R.color.text_primary))
         })
-        container.addView(headerRow)
+        root.addView(headerRow)
 
         val ivLarge = ImageView(ctx).apply {
             val size = DesignSystem.dp(ctx, 240f)
@@ -385,7 +506,7 @@ class BankQrListActivity : AppCompatActivity() {
                 fillColor = qrColors.bgColor,
                 strokeColor = activeTheme.borderColor,
                 strokeWidthDp = 1.2f,
-                cornerRadiusDp = 18f
+                cornerRadiusDp = 22f
             )
         }
         runCatching {
@@ -397,19 +518,19 @@ class BankQrListActivity : AppCompatActivity() {
                 marginModules = 2
             )
         }.onSuccess { ivLarge.setImageBitmap(it) }
-        container.addView(ivLarge)
+        root.addView(ivLarge)
 
         if (item.accountNumber.isNotBlank()) {
-            container.addView(TextView(ctx).apply {
+            root.addView(TextView(ctx).apply {
                 text = item.accountNumber
-                textSize = 16f
+                textSize = 17f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(ContextCompat.getColor(ctx, R.color.text_primary))
-                setPadding(0, DesignSystem.dp(ctx, 12f), 0, 0)
+                setPadding(0, DesignSystem.dp(ctx, 14f), 0, 0)
             })
         }
         if (item.accountName.isNotBlank()) {
-            container.addView(TextView(ctx).apply {
+            root.addView(TextView(ctx).apply {
                 text = item.accountName
                 textSize = 13f
                 setTextColor(ContextCompat.getColor(ctx, R.color.text_secondary))
@@ -417,17 +538,59 @@ class BankQrListActivity : AppCompatActivity() {
             })
         }
 
-        val builder = AlertDialog.Builder(ctx)
-            .setView(container)
-            .setNegativeButton("Đóng", null)
-        if (item.accountNumber.isNotBlank()) {
-            builder.setPositiveButton("Sao chép STK") { _, _ ->
-                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("Số tài khoản", item.accountNumber))
-                Toast.makeText(ctx, "Đã sao chép số tài khoản.", Toast.LENGTH_SHORT).show()
+        val actionsRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = DesignSystem.dp(ctx, 18f)
             }
         }
-        builder.show()
+        val btnClose = MaterialButton(ctx, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = "Đóng"
+            isAllCaps = false
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                DesignSystem.dp(ctx, 46f),
+                1f
+            ).apply {
+                if (item.accountNumber.isNotBlank()) marginEnd = DesignSystem.dp(ctx, 8f)
+            }
+            cornerRadius = DesignSystem.dp(ctx, 14f)
+            DesignSystem.styleOutlinedButton(this, activeTheme)
+            setOnClickListener { sheet.dismiss() }
+        }
+        actionsRow.addView(btnClose)
+
+        if (item.accountNumber.isNotBlank()) {
+            val btnCopy = MaterialButton(ctx).apply {
+                text = "Sao chép STK"
+                isAllCaps = false
+                textSize = 14f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                backgroundTintList = ColorStateList.valueOf(activeTheme.primaryColor)
+                elevation = 0f
+                cornerRadius = DesignSystem.dp(ctx, 14f)
+                layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    DesignSystem.dp(ctx, 46f),
+                    1.3f
+                )
+                setOnClickListener {
+                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("Số tài khoản", item.accountNumber))
+                    Toast.makeText(ctx, "Đã sao chép số tài khoản.", Toast.LENGTH_SHORT).show()
+                }
+            }
+            actionsRow.addView(btnCopy)
+        }
+        root.addView(actionsRow)
+
+        presentSheet(sheet, root)
     }
 
     private fun confirmDelete(item: BankQrItem) {
