@@ -101,6 +101,18 @@
                 android:resource="@xml/calendar_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".calendar.widget.CalendarLockScreenWidgetProvider"
+            android:exported="true"
+            android:label="Lịch (Màn hình khóa)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/calendar_lockscreen_widget_info" />
+        </receiver>
+
         <service
             android:name=".tcb.TcbNotificationListenerService"
             android:exported="true"
