@@ -116,10 +116,8 @@ object CalendarWidgetRenderer {
         views.setImageViewResource(R.id.ivHeaderBadgeBg, R.drawable.bg_widget_badge)
         views.setInt(R.id.ivHeaderBadgeBg, "setColorFilter", badgeOpaque)
         views.setInt(R.id.ivHeaderBadgeBg, "setImageAlpha", badgeAlpha)
-        views.setTextViewText(R.id.tvWidgetBadgeMonth, "THG ${today.month}")
-        views.setTextColor(R.id.tvWidgetBadgeMonth, palette.primaryColor)
-        views.setTextViewText(R.id.tvWidgetBadgeDay, today.day.toString())
-        views.setTextColor(R.id.tvWidgetBadgeDay, palette.textPrimary)
+        views.setImageViewResource(R.id.ivHeaderBadgeIcon, R.drawable.ic_calendar)
+        views.setInt(R.id.ivHeaderBadgeIcon, "setColorFilter", palette.primaryColor)
 
         // Header month title & lunar subtitle
         views.setTextViewText(R.id.tvWidgetMonthTitle, "Tháng ${today.month}, ${today.year}")
@@ -336,10 +334,16 @@ object CalendarWidgetRenderer {
         row.setImageViewResource(R.id.ivItemDateBadgeBg, R.drawable.bg_widget_badge)
         row.setInt(R.id.ivItemDateBadgeBg, "setColorFilter", dayBadgeOpaque)
         row.setInt(R.id.ivItemDateBadgeBg, "setImageAlpha", dayBadgeAlpha)
+        val isLargeFont = com.minhtu.myfamily.ui.design.DesignSystem.isLargeFont(context)
         row.setTextViewText(R.id.tvItemDay, occurrence.day.toString())
         row.setTextColor(R.id.tvItemDay, badgeFg)
-        row.setTextViewText(R.id.tvItemType, if (isLunar) "ÂL" else "DL")
-        row.setTextColor(R.id.tvItemType, badgeFg)
+        if (isLargeFont) {
+            row.setViewVisibility(R.id.tvItemType, View.GONE)
+        } else {
+            row.setViewVisibility(R.id.tvItemType, View.VISIBLE)
+            row.setTextViewText(R.id.tvItemType, if (isLunar) "ÂL" else "DL")
+            row.setTextColor(R.id.tvItemType, badgeFg)
+        }
 
         row.setTextViewText(R.id.tvItemTitle, event.title)
         row.setTextColor(R.id.tvItemTitle, palette.textPrimary)
@@ -352,7 +356,7 @@ object CalendarWidgetRenderer {
         val countdown = when (daysUntil) {
             0 -> "Hôm nay"
             1 -> "Ngày mai"
-            else -> "Còn $daysUntil ngày"
+            else -> if (isLargeFont) "Còn $daysUntil..." else "Còn $daysUntil ngày"
         }
         row.setTextViewText(R.id.tvItemCountdown, countdown)
         row.setTextColor(R.id.tvItemCountdown, if (isToday) palette.primaryColor else badgeFg)
