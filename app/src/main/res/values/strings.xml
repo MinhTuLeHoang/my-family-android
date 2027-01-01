@@ -27,4 +27,5 @@
     <!-- Tiện ích lịch âm dương -->
     <string name="widget_calendar_description">Xem nhanh cuốn lịch tháng kèm ngày âm và các sự kiện hôm nay, sắp tới.</string>
     <string name="widget_lockscreen_description">Hiển thị gọn tối đa 3 sự kiện hôm nay và sắp tới trên màn hình khóa.</string>
+    <string name="widget_bank_qr_description">Xem nhanh mã QR nhận tiền đồng bộ theo chủ đề, chuyển nhanh bằng logo ngân hàng (4×2, có thể thay đổi kích thước).</string>
 </resources>

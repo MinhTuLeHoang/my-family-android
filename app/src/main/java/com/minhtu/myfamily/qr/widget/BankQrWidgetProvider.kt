@@ -1,0 +1,314 @@
+package com.minhtu.myfamily.qr.widget
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.view.View
+import android.widget.RemoteViews
+import androidx.core.content.ContextCompat
+import com.minhtu.myfamily.R
+import com.minhtu.myfamily.qr.BankQrDbHelper
+import com.minhtu.myfamily.qr.BankQrItem
+import com.minhtu.myfamily.qr.BankQrListActivity
+import com.minhtu.myfamily.qr.BankQrPreferences
+import com.minhtu.myfamily.qr.QrCodeHelper
+import com.minhtu.myfamily.theme.AppTheme
+import com.minhtu.myfamily.theme.ThemeManager
+
+class BankQrWidgetProvider : AppWidgetProvider() {
+
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray
+    ) {
+        appWidgetIds.forEach { id ->
+            updateWidget(context, appWidgetManager, id)
+        }
+    }
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        appWidgetIds.forEach { id ->
+            BankQrPreferences.clearWidget(context, id)
+        }
+        super.onDeleted(context, appWidgetIds)
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        val appWidgetId = intent.getIntExtra(
+            AppWidgetManager.EXTRA_APPWIDGET_ID,
+            AppWidgetManager.INVALID_APPWIDGET_ID
+        )
+        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return
+
+        val items = BankQrDbHelper.getInstance(context).getAll()
+        if (items.isEmpty()) return
+
+        when (intent.action) {
+            ACTION_PREV_QR -> {
+                val currentIdx = resolveCurrentIndex(context, appWidgetId, items)
+                val nextIdx = if (currentIdx - 1 < 0) items.lastIndex else currentIdx - 1
+                BankQrPreferences.setSelectedQrId(context, appWidgetId, items[nextIdx].id)
+                updateWidget(context, AppWidgetManager.getInstance(context), appWidgetId)
+            }
+            ACTION_NEXT_QR -> {
+                val currentIdx = resolveCurrentIndex(context, appWidgetId, items)
+                val nextIdx = (currentIdx + 1) % items.size
+                BankQrPreferences.setSelectedQrId(context, appWidgetId, items[nextIdx].id)
+                updateWidget(context, AppWidgetManager.getInstance(context), appWidgetId)
+            }
+            ACTION_SELECT_QR -> {
+                val qrId = intent.getStringExtra(EXTRA_QR_ID) ?: return
+                if (items.any { it.id == qrId }) {
+                    BankQrPreferences.setSelectedQrId(context, appWidgetId, qrId)
+                    updateWidget(context, AppWidgetManager.getInstance(context), appWidgetId)
+                }
+            }
+        }
+    }
+
+    companion object {
+        const val ACTION_PREV_QR = "com.minhtu.myfamily.qr.ACTION_PREV_QR"
+        const val ACTION_NEXT_QR = "com.minhtu.myfamily.qr.ACTION_NEXT_QR"
+        const val ACTION_SELECT_QR = "com.minhtu.myfamily.qr.ACTION_SELECT_QR"
+        const val EXTRA_QR_ID = "extra_qr_id"
+
+        private const val MAX_LOGO_BADGES = 6
+
+        fun refreshAll(context: Context) {
+            val appContext = context.applicationContext
+            val manager = AppWidgetManager.getInstance(appContext)
+            val ids = manager.getAppWidgetIds(
+                ComponentName(appContext, BankQrWidgetProvider::class.java)
+            )
+            ids.forEach { id ->
+                updateWidget(appContext, manager, id)
+            }
+        }
+
+        fun updateWidget(
+            context: Context,
+            appWidgetManager: AppWidgetManager,
+            appWidgetId: Int
+        ) {
+            val views = buildRemoteViews(context, appWidgetId)
+            appWidgetManager.updateAppWidget(appWidgetId, views)
+        }
+
+        private fun resolveCurrentIndex(
+            context: Context,
+            appWidgetId: Int,
+            items: List<BankQrItem>
+        ): Int {
+            val savedId = BankQrPreferences.getSelectedQrId(context, appWidgetId)
+            if (savedId != null) {
+                val savedIdx = items.indexOfFirst { it.id == savedId }
+                if (savedIdx >= 0) return savedIdx
+            }
+            val defaultIdx = items.indexOfFirst { it.isDefault }
+            return if (defaultIdx >= 0) defaultIdx else 0
+        }
+
+        private fun buildRemoteViews(context: Context, appWidgetId: Int): RemoteViews {
+            val views = RemoteViews(context.packageName, R.layout.widget_bank_qr)
+            val theme = ThemeManager.getActiveTheme(context)
+            val qrColors = QrCodeHelper.computeThemeQrColors(theme)
+            val primaryText = ContextCompat.getColor(context, R.color.text_primary)
+            val secondaryText = ContextCompat.getColor(context, R.color.text_secondary)
+
+            views.setImageViewResource(R.id.ivQrWidgetBg, R.drawable.bg_widget_rounded)
+            views.setInt(R.id.ivQrWidgetBg, "setColorFilter", theme.canvasColor)
+
+            val items = BankQrDbHelper.getInstance(context).getAll()
+            if (items.isEmpty()) {
+                views.setViewVisibility(R.id.llQrWidgetEmpty, View.VISIBLE)
+                views.setViewVisibility(R.id.llQrWidgetContent, View.GONE)
+                views.setInt(R.id.ivQrWidgetEmptyIcon, "setColorFilter", theme.primaryColor)
+                views.setTextColor(R.id.tvQrWidgetEmptyTitle, primaryText)
+                views.setTextColor(R.id.tvQrWidgetEmptyHint, secondaryText)
+
+                val openAppIntent = Intent(context, BankQrListActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                }
+                val openPi = PendingIntent.getActivity(
+                    context,
+                    ("qr_empty_$appWidgetId").hashCode(),
+                    openAppIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                views.setOnClickPendingIntent(R.id.llQrWidgetEmpty, openPi)
+                return views
+            }
+
+            views.setViewVisibility(R.id.llQrWidgetEmpty, View.GONE)
+            views.setViewVisibility(R.id.llQrWidgetContent, View.VISIBLE)
+
+            val currentIdx = resolveCurrentIndex(context, appWidgetId, items)
+            val activeItem = items[currentIdx]
+
+            // Render compact high-contrast theme-synced QR bitmap (RGB_565 keeps IPC ~156KB)
+            runCatching {
+                QrCodeHelper.renderQrBitmap(
+                    payload = activeItem.payload,
+                    sizePx = 280,
+                    fgColor = qrColors.fgColor,
+                    bgColor = qrColors.bgColor,
+                    marginModules = 2,
+                    config = Bitmap.Config.RGB_565
+                )
+            }.onSuccess { bmp ->
+                views.setImageViewBitmap(R.id.ivQrWidgetCode, bmp)
+            }.onFailure {
+                views.setImageViewResource(R.id.ivQrWidgetCode, R.drawable.ic_qr_code)
+            }
+
+            val openQrIntent = Intent(context, BankQrListActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(BankQrListActivity.EXTRA_SHOW_QR_ID, activeItem.id)
+            }
+            val openQrPi = PendingIntent.getActivity(
+                context,
+                ("qr_open_$appWidgetId").hashCode(),
+                openQrIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.ivQrWidgetCode, openQrPi)
+
+            val bankLabel = activeItem.bankName.ifBlank { activeItem.label.ifBlank { "Mã QR" } }
+            views.setTextViewText(R.id.tvQrWidgetBankName, bankLabel)
+            views.setTextColor(R.id.tvQrWidgetBankName, primaryText)
+
+            val accountLine = activeItem.accountNumber.ifBlank { activeItem.label.ifBlank { activeItem.accountName } }
+            views.setTextViewText(R.id.tvQrWidgetAccount, accountLine)
+            views.setTextColor(R.id.tvQrWidgetAccount, secondaryText)
+
+            val hasMultiple = items.size > 1
+            views.setViewVisibility(R.id.llQrNavRow, if (hasMultiple) View.VISIBLE else View.GONE)
+            views.setTextViewText(R.id.tvQrIndex, "${currentIdx + 1} / ${items.size}")
+            views.setTextColor(R.id.tvQrIndex, theme.primaryColor)
+            views.setInt(R.id.btnQrPrev, "setColorFilter", theme.primaryColor)
+            views.setInt(R.id.btnQrNext, "setColorFilter", theme.primaryColor)
+
+            if (hasMultiple) {
+                val prevIntent = Intent(context, BankQrWidgetProvider::class.java).apply {
+                    action = ACTION_PREV_QR
+                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                }
+                val nextIntent = Intent(context, BankQrWidgetProvider::class.java).apply {
+                    action = ACTION_NEXT_QR
+                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                }
+                views.setOnClickPendingIntent(
+                    R.id.btnQrPrev,
+                    PendingIntent.getBroadcast(
+                        context,
+                        ("qr_prev_$appWidgetId").hashCode(),
+                        prevIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                )
+                views.setOnClickPendingIntent(
+                    R.id.btnQrNext,
+                    PendingIntent.getBroadcast(
+                        context,
+                        ("qr_next_$appWidgetId").hashCode(),
+                        nextIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                )
+            }
+
+            // Clickable strip of small circular bank logos for instant jump
+            views.removeAllViews(R.id.llBankLogoStrip)
+            if (hasMultiple) {
+                views.setViewVisibility(R.id.llBankLogoStrip, View.VISIBLE)
+                val visibleItems = items.take(MAX_LOGO_BADGES)
+                visibleItems.forEach { item ->
+                    val logoView = RemoteViews(context.packageName, R.layout.widget_bank_qr_logo)
+                    val isSelected = item.id == activeItem.id
+                    val badgeBmp = createBankLogoBitmap(
+                        shortCode = item.bankCode.take(4).ifBlank { "QR" },
+                        brandColorHex = item.brandColorHex,
+                        isSelected = isSelected,
+                        theme = theme
+                    )
+                    logoView.setImageViewBitmap(R.id.ivBankLogoDot, badgeBmp)
+
+                    val selectIntent = Intent(context, BankQrWidgetProvider::class.java).apply {
+                        action = ACTION_SELECT_QR
+                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                        putExtra(EXTRA_QR_ID, item.id)
+                    }
+                    logoView.setOnClickPendingIntent(
+                        R.id.ivBankLogoDot,
+                        PendingIntent.getBroadcast(
+                            context,
+                            ("qr_sel_${appWidgetId}_${item.id}").hashCode(),
+                            selectIntent,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        )
+                    )
+                    views.addView(R.id.llBankLogoStrip, logoView)
+                }
+            } else {
+                views.setViewVisibility(R.id.llBankLogoStrip, View.GONE)
+            }
+
+            return views
+        }
+
+        private fun createBankLogoBitmap(
+            shortCode: String,
+            brandColorHex: String,
+            isSelected: Boolean,
+            theme: AppTheme
+        ): Bitmap {
+            val size = 72
+            val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            val cx = size / 2f
+            val cy = size / 2f
+            val fillColor = runCatching { Color.parseColor(brandColorHex) }
+                .getOrDefault(theme.primaryColor)
+
+            if (isSelected) {
+                val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = theme.primaryColor
+                    style = Paint.Style.STROKE
+                    strokeWidth = 6f
+                }
+                canvas.drawCircle(cx, cy, cx - 3f, ringPaint)
+            }
+
+            val circlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = fillColor
+                alpha = if (isSelected) 255 else 185
+            }
+            val innerRadius = if (isSelected) cx - 9f else cx - 6f
+            canvas.drawCircle(cx, cy, innerRadius, circlePaint)
+
+            val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textAlign = Paint.Align.CENTER
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textSize = when {
+                    shortCode.length >= 4 -> 18f
+                    shortCode.length == 3 -> 21f
+                    else -> 24f
+                }
+            }
+            val yOffset = (textPaint.descent() + textPaint.ascent()) / 2f
+            canvas.drawText(shortCode, cx, cy - yOffset, textPaint)
+            return bmp
+        }
+    }
+}

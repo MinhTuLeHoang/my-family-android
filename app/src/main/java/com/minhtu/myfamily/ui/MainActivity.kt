@@ -158,6 +158,12 @@ class MainActivity : AppCompatActivity() {
                     Intent(this, CalendarActivity::class.java)
                 )
             }
+            FeatureCatalog.ID_BANK_QR -> {
+                com.minhtu.myfamily.ui.navigation.AppNavigator.openLayer(
+                    this,
+                    Intent(this, com.minhtu.myfamily.qr.BankQrListActivity::class.java)
+                )
+            }
         }
     }
 }

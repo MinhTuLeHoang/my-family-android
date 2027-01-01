@@ -85,6 +85,27 @@
         "tết",
         "can chi"
       ]
+    },
+    {
+      // Lưu trữ và hiển thị các mã QR nhận tiền đồng bộ theo giao diện, kèm widget 4x2
+      "id": "bank_qr",
+      "title": "Ví QR ngân hàng",
+      "subtitle": "QR nhận tiền & widget 4×2",
+      "icon": "ic_qr_code",
+      "iconBgColor": "tile_lavender_bg",
+      "iconTintColor": "tile_lavender_fg",
+      "keywords": [
+        "qr",
+        "mã qr",
+        "vietqr",
+        "chuyển khoản",
+        "nhận tiền",
+        "số tài khoản",
+        "ngân hàng",
+        "bank",
+        "stk",
+        "widget qr"
+      ]
     }
   ]
 }
