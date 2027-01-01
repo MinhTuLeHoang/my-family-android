@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Top cap & string -->
+    <path
+        android:strokeColor="#FFA000"
+        android:strokeWidth="1.5"
+        android:pathData="M12,2L12,5" />
+    <path
+        android:fillColor="#FFB300"
+        android:pathData="M9,4.5h6v2h-6z" />
+    <!-- Red lantern body -->
+    <path
+        android:fillColor="#E53935"
+        android:pathData="M12,6.5C7,6.5 4.5,9.5 4.5,12.5C4.5,15.5 7,18.5 12,18.5C17,18.5 19.5,15.5 19.5,12.5C19.5,9.5 17,6.5 12,6.5z" />
+    <path
+        android:fillColor="#FF7043"
+        android:pathData="M12,6.5C9.5,6.5 8,9.5 8,12.5C8,15.5 9.5,18.5 12,18.5C14.5,18.5 16,15.5 16,12.5C16,9.5 14.5,6.5 12,6.5z" />
+    <!-- Bottom cap & tassel -->
+    <path
+        android:fillColor="#FFB300"
+        android:pathData="M9,18h6v1.8h-6z" />
+    <path
+        android:strokeColor="#FFC107"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:pathData="M12,19.8L12,22.5" />
+</vector>

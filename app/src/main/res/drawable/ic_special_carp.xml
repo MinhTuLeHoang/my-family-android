@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Tail -->
+    <path
+        android:fillColor="#FF7043"
+        android:pathData="M17.5,12L22,8.5v7z" />
+    <!-- Golden carp body -->
+    <path
+        android:fillColor="#FFB300"
+        android:pathData="M18,12C15.5,7.5 10.5,6.5 6.5,8.5C4,9.8 2.8,11.2 2.5,12C2.8,12.8 4,14.2 6.5,15.5C10.5,17.5 15.5,16.5 18,12z" />
+    <!-- Top fin -->
+    <path
+        android:fillColor="#F57C00"
+        android:pathData="M10.5,7.5C12,5 14,5 15,7.8z" />
+    <!-- Eye -->
+    <path
+        android:fillColor="#3E2723"
+        android:pathData="M6.2,11a1,1 0 1,0 0.01,0z" />
+</vector>

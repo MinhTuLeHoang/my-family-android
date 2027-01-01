@@ -90,6 +90,34 @@ class CalendarActivity : AppCompatActivity() {
         }
         today = EventReminderScheduler.todaySolarDate()
         refreshAll()
+        updateTodayHolidayUi()
+    }
+
+    override fun onPause() {
+        findViewById<FestiveParticleView>(R.id.festiveParticleView)?.stop()
+        super.onPause()
+    }
+
+    private fun updateTodayHolidayUi() {
+        val lunarToday = VietnameseLunarCalendar.solarToLunar(today.day, today.month, today.year)
+        val todaySpecial = SpecialDays.getForDate(today, lunarToday)
+        val card = findViewById<com.google.android.material.card.MaterialCardView>(R.id.cardTodayHoliday)
+        val particles = findViewById<FestiveParticleView>(R.id.festiveParticleView)
+        if (todaySpecial != null) {
+            card.visibility = View.VISIBLE
+            card.setCardBackgroundColor(todaySpecial.softBgColor)
+            card.strokeColor = todaySpecial.borderColor
+            findViewById<android.widget.ImageView>(R.id.ivTodayHolidayIcon).setImageResource(todaySpecial.iconRes)
+            findViewById<TextView>(R.id.tvTodayHolidayTitle).apply {
+                text = "Hôm nay: ${todaySpecial.title}"
+                setTextColor(todaySpecial.accentColor)
+            }
+            findViewById<TextView>(R.id.tvTodayHolidayGreeting).text = todaySpecial.greeting
+            particles.start(todaySpecial.particleStyle)
+        } else {
+            card.visibility = View.GONE
+            particles.stop()
+        }
     }
 
     private fun bindViews() {
@@ -280,7 +308,8 @@ class CalendarActivity : AppCompatActivity() {
                     isSelected = solar == selectedDate,
                     isSunday = (i % 7) == 6,
                     hasLunarEvent = hasLunar,
-                    hasSolarEvent = hasSolar
+                    hasSolarEvent = hasSolar,
+                    specialDay = SpecialDays.getForDate(solar, lunar)
                 )
             )
         }
@@ -310,6 +339,26 @@ class CalendarActivity : AppCompatActivity() {
         )
         val canChiMonth = VietnameseLunarCalendar.canChiMonth(lunar.month, lunar.year)
         tvSelectedCanChi.text = "Ngày $canChiDay • Tháng $canChiMonth"
+
+        val specialDay = SpecialDays.getForDate(selectedDate, lunar)
+        val llSpecialBanner = findViewById<View>(R.id.llSpecialDayBanner)
+        if (specialDay != null) {
+            llSpecialBanner.visibility = View.VISIBLE
+            llSpecialBanner.background = DesignSystem.roundedBox(
+                context = this,
+                fillColor = specialDay.softBgColor,
+                strokeColor = specialDay.borderColor,
+                strokeWidthDp = 1f,
+                cornerRadiusDp = 12f
+            )
+            findViewById<android.widget.ImageView>(R.id.ivSpecialDayBannerIcon).setImageResource(specialDay.iconRes)
+            findViewById<TextView>(R.id.tvSpecialDayBannerTitle).apply {
+                text = specialDay.title
+                setTextColor(specialDay.accentColor)
+            }
+        } else {
+            llSpecialBanner.visibility = View.GONE
+        }
 
         val dayRows = allEvents
             .filter { VietnameseLunarCalendar.doesEventOccurOn(it, selectedDate) }
