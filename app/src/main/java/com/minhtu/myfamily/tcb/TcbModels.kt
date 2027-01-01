@@ -7,8 +7,9 @@ enum class TcbDirection {
 
 enum class TcbFilterPeriod {
     CUSTOM,
-    TODAY,
-    THIS_MONTH
+    DAY,
+    MONTH,
+    YEAR
 }
 
 data class TcbDateRange(

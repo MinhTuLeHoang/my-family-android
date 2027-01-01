@@ -141,17 +141,21 @@ object TcbNotificationParser {
     }
 
     /**
-     * Resolves the effective query window for the selected summary mode.
-     * In CUSTOM mode, defaults to (checkpointMillis, now] where checkpointMillis is the
-     * last confirmed summary time (exclusive so boundary transactions are not double-counted).
+     * Resolves the effective query window for the selected mode.
+     * - In CUSTOM mode, defaults to (checkpointMillis, now] (exclusive so boundary transactions
+     *   are not double-counted).
+     * - In DAY / MONTH / YEAR view-only modes, [periodOffset] shifts backward from the current
+     *   period (0 = current, -1 = previous day/month/year, etc.).
      */
     fun resolveRange(
         period: TcbFilterPeriod,
         checkpointMillis: Long,
         customFromMillis: Long?,
         customToMillis: Long?,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
+        periodOffset: Int = 0
     ): TcbDateRange {
+        val safeOffset = periodOffset.coerceAtMost(0)
         return when (period) {
             TcbFilterPeriod.CUSTOM -> {
                 val usingCheckpoint = customFromMillis == null && checkpointMillis > 0L
@@ -163,27 +167,105 @@ object TcbNotificationParser {
                     fromExclusive = usingCheckpoint
                 )
             }
-            TcbFilterPeriod.TODAY -> {
-                val start = java.util.Calendar.getInstance().apply {
+            TcbFilterPeriod.DAY -> {
+                val cal = java.util.Calendar.getInstance().apply {
                     timeInMillis = nowMillis
+                    add(java.util.Calendar.DAY_OF_YEAR, safeOffset)
                     set(java.util.Calendar.HOUR_OF_DAY, 0)
                     set(java.util.Calendar.MINUTE, 0)
                     set(java.util.Calendar.SECOND, 0)
                     set(java.util.Calendar.MILLISECOND, 0)
-                }.timeInMillis
-                TcbDateRange(fromMillis = start, toMillis = nowMillis, fromExclusive = false)
+                }
+                val start = cal.timeInMillis
+                val end = if (safeOffset == 0) {
+                    nowMillis
+                } else {
+                    cal.apply {
+                        set(java.util.Calendar.HOUR_OF_DAY, 23)
+                        set(java.util.Calendar.MINUTE, 59)
+                        set(java.util.Calendar.SECOND, 59)
+                        set(java.util.Calendar.MILLISECOND, 999)
+                    }.timeInMillis
+                }
+                TcbDateRange(fromMillis = start, toMillis = end, fromExclusive = false)
             }
-            TcbFilterPeriod.THIS_MONTH -> {
-                val start = java.util.Calendar.getInstance().apply {
+            TcbFilterPeriod.MONTH -> {
+                val cal = java.util.Calendar.getInstance().apply {
                     timeInMillis = nowMillis
                     set(java.util.Calendar.DAY_OF_MONTH, 1)
+                    add(java.util.Calendar.MONTH, safeOffset)
                     set(java.util.Calendar.HOUR_OF_DAY, 0)
                     set(java.util.Calendar.MINUTE, 0)
                     set(java.util.Calendar.SECOND, 0)
                     set(java.util.Calendar.MILLISECOND, 0)
-                }.timeInMillis
-                TcbDateRange(fromMillis = start, toMillis = nowMillis, fromExclusive = false)
+                }
+                val start = cal.timeInMillis
+                val end = if (safeOffset == 0) {
+                    nowMillis
+                } else {
+                    cal.apply {
+                        add(java.util.Calendar.MONTH, 1)
+                        add(java.util.Calendar.MILLISECOND, -1)
+                    }.timeInMillis
+                }
+                TcbDateRange(fromMillis = start, toMillis = end, fromExclusive = false)
             }
+            TcbFilterPeriod.YEAR -> {
+                val cal = java.util.Calendar.getInstance().apply {
+                    timeInMillis = nowMillis
+                    set(java.util.Calendar.MONTH, java.util.Calendar.JANUARY)
+                    set(java.util.Calendar.DAY_OF_MONTH, 1)
+                    add(java.util.Calendar.YEAR, safeOffset)
+                    set(java.util.Calendar.HOUR_OF_DAY, 0)
+                    set(java.util.Calendar.MINUTE, 0)
+                    set(java.util.Calendar.SECOND, 0)
+                    set(java.util.Calendar.MILLISECOND, 0)
+                }
+                val start = cal.timeInMillis
+                val end = if (safeOffset == 0) {
+                    nowMillis
+                } else {
+                    cal.apply {
+                        add(java.util.Calendar.YEAR, 1)
+                        add(java.util.Calendar.MILLISECOND, -1)
+                    }.timeInMillis
+                }
+                TcbDateRange(fromMillis = start, toMillis = end, fromExclusive = false)
+            }
+        }
+    }
+
+    fun formatPeriodTitle(
+        period: TcbFilterPeriod,
+        periodOffset: Int,
+        nowMillis: Long = System.currentTimeMillis()
+    ): String {
+        val safeOffset = periodOffset.coerceAtMost(0)
+        val cal = java.util.Calendar.getInstance().apply {
+            timeInMillis = nowMillis
+        }
+        return when (period) {
+            TcbFilterPeriod.DAY -> {
+                cal.add(java.util.Calendar.DAY_OF_YEAR, safeOffset)
+                val dateText = SimpleDateFormat("dd/MM/yyyy", Locale("vi", "VN")).format(cal.time)
+                when (safeOffset) {
+                    0 -> "Hôm nay • $dateText"
+                    -1 -> "Hôm qua • $dateText"
+                    else -> dateText
+                }
+            }
+            TcbFilterPeriod.MONTH -> {
+                cal.set(java.util.Calendar.DAY_OF_MONTH, 1)
+                cal.add(java.util.Calendar.MONTH, safeOffset)
+                val monthText = SimpleDateFormat("MM/yyyy", Locale("vi", "VN")).format(cal.time)
+                if (safeOffset == 0) "Tháng này • $monthText" else "Tháng $monthText"
+            }
+            TcbFilterPeriod.YEAR -> {
+                cal.add(java.util.Calendar.YEAR, safeOffset)
+                val year = cal.get(java.util.Calendar.YEAR)
+                if (safeOffset == 0) "Năm nay • $year" else "Năm $year"
+            }
+            TcbFilterPeriod.CUSTOM -> "Tùy chỉnh"
         }
     }
 

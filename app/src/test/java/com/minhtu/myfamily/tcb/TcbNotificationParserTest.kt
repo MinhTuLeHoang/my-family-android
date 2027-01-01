@@ -255,24 +255,87 @@ class TcbNotificationParserTest {
     }
 
     @Test
-    fun resolveRange_todayStartsAtMidnightAndEndsNow() {
+    fun resolveRange_dayStartsAtMidnightAndEndsNowOrEndOfPreviousDay() {
         val cal = java.util.Calendar.getInstance().apply {
-            set(2027, java.util.Calendar.JANUARY, 1, 14, 30, 0)
+            set(2027, java.util.Calendar.JANUARY, 5, 14, 30, 0)
             set(java.util.Calendar.MILLISECOND, 0)
         }
         val now = cal.timeInMillis
-        val range = TcbNotificationParser.resolveRange(
-            period = TcbFilterPeriod.TODAY,
+        val today = TcbNotificationParser.resolveRange(
+            period = TcbFilterPeriod.DAY,
             checkpointMillis = 0L,
             customFromMillis = null,
             customToMillis = null,
-            nowMillis = now
+            nowMillis = now,
+            periodOffset = 0
         )
-        val startCal = java.util.Calendar.getInstance().apply { timeInMillis = range.fromMillis }
-        assertEquals(0, startCal.get(java.util.Calendar.HOUR_OF_DAY))
-        assertEquals(0, startCal.get(java.util.Calendar.MINUTE))
-        assertEquals(now, range.toMillis)
-        assertFalse(range.fromExclusive)
+        val todayStart = java.util.Calendar.getInstance().apply { timeInMillis = today.fromMillis }
+        assertEquals(5, todayStart.get(java.util.Calendar.DAY_OF_MONTH))
+        assertEquals(0, todayStart.get(java.util.Calendar.HOUR_OF_DAY))
+        assertEquals(now, today.toMillis)
+        assertFalse(today.fromExclusive)
+
+        val yesterday = TcbNotificationParser.resolveRange(
+            period = TcbFilterPeriod.DAY,
+            checkpointMillis = 0L,
+            customFromMillis = null,
+            customToMillis = null,
+            nowMillis = now,
+            periodOffset = -1
+        )
+        val yStart = java.util.Calendar.getInstance().apply { timeInMillis = yesterday.fromMillis }
+        val yEnd = java.util.Calendar.getInstance().apply { timeInMillis = yesterday.toMillis }
+        assertEquals(4, yStart.get(java.util.Calendar.DAY_OF_MONTH))
+        assertEquals(0, yStart.get(java.util.Calendar.HOUR_OF_DAY))
+        assertEquals(4, yEnd.get(java.util.Calendar.DAY_OF_MONTH))
+        assertEquals(23, yEnd.get(java.util.Calendar.HOUR_OF_DAY))
+        assertEquals(59, yEnd.get(java.util.Calendar.MINUTE))
+    }
+
+    @Test
+    fun resolveRange_monthAndYearPreviousPeriods() {
+        val now = java.util.Calendar.getInstance().apply {
+            set(2027, java.util.Calendar.JANUARY, 15, 10, 0, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        val prevMonth = TcbNotificationParser.resolveRange(
+            period = TcbFilterPeriod.MONTH,
+            checkpointMillis = 0L,
+            customFromMillis = null,
+            customToMillis = null,
+            nowMillis = now,
+            periodOffset = -1
+        )
+        val pmStart = java.util.Calendar.getInstance().apply { timeInMillis = prevMonth.fromMillis }
+        val pmEnd = java.util.Calendar.getInstance().apply { timeInMillis = prevMonth.toMillis }
+        assertEquals(2026, pmStart.get(java.util.Calendar.YEAR))
+        assertEquals(java.util.Calendar.DECEMBER, pmStart.get(java.util.Calendar.MONTH))
+        assertEquals(1, pmStart.get(java.util.Calendar.DAY_OF_MONTH))
+        assertEquals(31, pmEnd.get(java.util.Calendar.DAY_OF_MONTH))
+
+        val prevYear = TcbNotificationParser.resolveRange(
+            period = TcbFilterPeriod.YEAR,
+            checkpointMillis = 0L,
+            customFromMillis = null,
+            customToMillis = null,
+            nowMillis = now,
+            periodOffset = -1
+        )
+        val pyStart = java.util.Calendar.getInstance().apply { timeInMillis = prevYear.fromMillis }
+        val pyEnd = java.util.Calendar.getInstance().apply { timeInMillis = prevYear.toMillis }
+        assertEquals(2026, pyStart.get(java.util.Calendar.YEAR))
+        assertEquals(java.util.Calendar.JANUARY, pyStart.get(java.util.Calendar.MONTH))
+        assertEquals(2026, pyEnd.get(java.util.Calendar.YEAR))
+        assertEquals(java.util.Calendar.DECEMBER, pyEnd.get(java.util.Calendar.MONTH))
+        assertEquals(31, pyEnd.get(java.util.Calendar.DAY_OF_MONTH))
+
+        assertEquals("Hôm nay • 15/01/2027", TcbNotificationParser.formatPeriodTitle(TcbFilterPeriod.DAY, 0, now))
+        assertEquals("Hôm qua • 14/01/2027", TcbNotificationParser.formatPeriodTitle(TcbFilterPeriod.DAY, -1, now))
+        assertEquals("Tháng này • 01/2027", TcbNotificationParser.formatPeriodTitle(TcbFilterPeriod.MONTH, 0, now))
+        assertEquals("Tháng 12/2026", TcbNotificationParser.formatPeriodTitle(TcbFilterPeriod.MONTH, -1, now))
+        assertEquals("Năm nay • 2027", TcbNotificationParser.formatPeriodTitle(TcbFilterPeriod.YEAR, 0, now))
+        assertEquals("Năm 2026", TcbNotificationParser.formatPeriodTitle(TcbFilterPeriod.YEAR, -1, now))
     }
 
     @Test

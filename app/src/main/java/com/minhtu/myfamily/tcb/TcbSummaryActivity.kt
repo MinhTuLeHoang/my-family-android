@@ -62,7 +62,10 @@ class TcbSummaryActivity : AppCompatActivity() {
     private lateinit var tvToValue: TextView
     private lateinit var tvToAction: TextView
     private lateinit var btnResetRange: MaterialButton
-    private lateinit var tvActiveRangeCaption: TextView
+    private lateinit var llViewOnlyNav: View
+    private lateinit var btnPeriodPrev: ImageButton
+    private lateinit var btnPeriodNext: ImageButton
+    private lateinit var tvPeriodTitle: TextView
     private lateinit var tvNetAmount: TextView
     private lateinit var tvTotalIn: TextView
     private lateinit var tvTotalOut: TextView
@@ -70,11 +73,13 @@ class TcbSummaryActivity : AppCompatActivity() {
     private lateinit var tvLatestBalance: TextView
     private lateinit var tvWithdrawalNotice: TextView
     private lateinit var tvInferredNotice: TextView
+    private lateinit var cardCheckpoint: View
     private lateinit var tvLastCheckpoint: TextView
     private lateinit var btnRecordWithdrawal: MaterialButton
     private lateinit var btnConfirmSummary: MaterialButton
 
     private var currentPeriod: TcbFilterPeriod = TcbFilterPeriod.CUSTOM
+    private var periodOffset: Int = 0
     private var customFromMillis: Long? = null
     private var customToMillis: Long? = null
 
@@ -139,7 +144,10 @@ class TcbSummaryActivity : AppCompatActivity() {
         tvToValue = findViewById(R.id.tvToValue)
         tvToAction = findViewById(R.id.tvToAction)
         btnResetRange = findViewById(R.id.btnResetRange)
-        tvActiveRangeCaption = findViewById(R.id.tvActiveRangeCaption)
+        llViewOnlyNav = findViewById(R.id.llViewOnlyNav)
+        btnPeriodPrev = findViewById(R.id.btnPeriodPrev)
+        btnPeriodNext = findViewById(R.id.btnPeriodNext)
+        tvPeriodTitle = findViewById(R.id.tvPeriodTitle)
         tvNetAmount = findViewById(R.id.tvNetAmount)
         tvTotalIn = findViewById(R.id.tvTotalIn)
         tvTotalOut = findViewById(R.id.tvTotalOut)
@@ -147,9 +155,14 @@ class TcbSummaryActivity : AppCompatActivity() {
         tvLatestBalance = findViewById(R.id.tvLatestBalance)
         tvWithdrawalNotice = findViewById(R.id.tvWithdrawalNotice)
         tvInferredNotice = findViewById(R.id.tvInferredNotice)
+        cardCheckpoint = findViewById(R.id.cardCheckpoint)
         tvLastCheckpoint = findViewById(R.id.tvLastCheckpoint)
         btnRecordWithdrawal = findViewById(R.id.btnRecordWithdrawal)
         btnConfirmSummary = findViewById(R.id.btnConfirmSummary)
+
+        DesignSystem.applyNestedCard(llViewOnlyNav, activeTheme, cornerRadiusDp = 14f)
+        btnPeriodPrev.imageTintList = ColorStateList.valueOf(activeTheme.primaryColor)
+        btnPeriodNext.imageTintList = ColorStateList.valueOf(activeTheme.primaryColor)
 
         tvWithdrawalNotice.background = DesignSystem.roundedBox(
             context = this,
@@ -168,7 +181,7 @@ class TcbSummaryActivity : AppCompatActivity() {
         )
 
         togglePeriod.applyTheme(activeTheme)
-        togglePeriod.setOptions(listOf("Tùy chỉnh", "Hôm nay", "Tháng này"), 0)
+        togglePeriod.setOptions(listOf("Tùy chỉnh", "Ngày", "Tháng", "Năm"), 0)
 
         DesignSystem.styleTonalButton(btnSelectSourceApp, activeTheme)
         DesignSystem.styleOutlinedButton(btnRecordWithdrawal, activeTheme)
@@ -203,10 +216,24 @@ class TcbSummaryActivity : AppCompatActivity() {
         togglePeriod.onOptionSelected = { idx ->
             currentPeriod = when (idx) {
                 0 -> TcbFilterPeriod.CUSTOM
-                1 -> TcbFilterPeriod.TODAY
-                else -> TcbFilterPeriod.THIS_MONTH
+                1 -> TcbFilterPeriod.DAY
+                2 -> TcbFilterPeriod.MONTH
+                else -> TcbFilterPeriod.YEAR
             }
+            periodOffset = 0
             refreshData()
+        }
+
+        btnPeriodPrev.setOnClickListener {
+            periodOffset -= 1
+            refreshData()
+        }
+
+        btnPeriodNext.setOnClickListener {
+            if (periodOffset < 0) {
+                periodOffset += 1
+                refreshData()
+            }
         }
 
         rowFromTime.setOnClickListener {
@@ -326,7 +353,8 @@ class TcbSummaryActivity : AppCompatActivity() {
             checkpointMillis = checkpoint,
             customFromMillis = customFromMillis,
             customToMillis = customToMillis,
-            nowMillis = now
+            nowMillis = now,
+            periodOffset = periodOffset
         )
         val items = db.getByRange(range)
         val baselines = db.getLatestBalancesBefore(range)
@@ -338,7 +366,8 @@ class TcbSummaryActivity : AppCompatActivity() {
 
         if (currentPeriod == TcbFilterPeriod.CUSTOM) {
             llCustomRange.visibility = View.VISIBLE
-            tvActiveRangeCaption.visibility = View.GONE
+            llViewOnlyNav.visibility = View.GONE
+            cardCheckpoint.visibility = View.VISIBLE
             tvFromValue.text = when {
                 customFromMillis != null -> TcbNotificationParser.formatDateTime(customFromMillis!!)
                 checkpoint > 0L -> "Mốc cũ: ${TcbNotificationParser.formatDateTime(checkpoint)}"
@@ -356,9 +385,12 @@ class TcbSummaryActivity : AppCompatActivity() {
             }
         } else {
             llCustomRange.visibility = View.GONE
-            tvActiveRangeCaption.visibility = View.VISIBLE
-            val fromLabel = TcbNotificationParser.formatDateTime(range.fromMillis)
-            tvActiveRangeCaption.text = "Đang tính từ $fromLabel đến hiện tại"
+            llViewOnlyNav.visibility = View.VISIBLE
+            cardCheckpoint.visibility = View.GONE
+            tvPeriodTitle.text = TcbNotificationParser.formatPeriodTitle(currentPeriod, periodOffset, now)
+            val canGoNext = periodOffset < 0
+            btnPeriodNext.isEnabled = canGoNext
+            btnPeriodNext.alpha = if (canGoNext) 1f else 0.3f
         }
 
         val netPrefix = if (summary.net > 0L) "+" else ""
@@ -616,7 +648,8 @@ class TcbSummaryActivity : AppCompatActivity() {
                 customToMillis = null
                 if (currentPeriod != TcbFilterPeriod.CUSTOM) {
                     currentPeriod = TcbFilterPeriod.CUSTOM
-                    togglePeriod.setOptions(listOf("Tùy chỉnh", "Hôm nay", "Tháng này"), 0)
+                    periodOffset = 0
+                    togglePeriod.setOptions(listOf("Tùy chỉnh", "Ngày", "Tháng", "Năm"), 0)
                 }
                 refreshData()
                 Toast.makeText(this, "Đã lưu mốc tổng kết mới.", Toast.LENGTH_SHORT).show()
