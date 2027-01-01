@@ -3,9 +3,18 @@ package com.minhtu.myfamily.qr
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ImageDecoder
 import android.net.Uri
+import android.os.Build
+import android.util.Log
 import androidx.core.graphics.ColorUtils
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.barcode.BarcodeScannerOptions
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.common.InputImage
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
@@ -18,11 +27,15 @@ import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.minhtu.myfamily.theme.AppTheme
 import java.util.EnumMap
+import java.util.concurrent.TimeUnit
 
 /**
- * Offline QR decoder and theme-synced QR renderer powered by ZXing core.
+ * Offline QR decoder (ML Kit primary + multi-pass ZXing fallback) and
+ * theme-synced QR renderer powered by ZXing core.
  */
 object QrCodeHelper {
+
+    private const val TAG = "QrCodeHelper"
 
     data class QrColorPair(
         val fgColor: Int,
@@ -45,53 +58,97 @@ object QrCodeHelper {
         return QrColorPair(fgColor = fg, bgColor = bg)
     }
 
+    /**
+     * Must be called off the main thread.
+     * Uses bundled Google ML Kit Barcode Scanning first (handles bank app logos, colored frames,
+     * glossy glare, perspective tilt, and EXIF rotation), then falls back to multi-pass ZXing.
+     */
     fun decodeQrFromUri(context: Context, uri: Uri): String? {
-        val bitmap = loadScaledBitmap(context, uri, maxDimension = 1600) ?: return null
+        val bitmap = loadDecodedBitmap(context, uri, maxDimension = 1600)
+        if (bitmap == null) {
+            Log.w(TAG, "Failed to load bitmap from uri: $uri")
+            return null
+        }
         return try {
-            decodeQrFromBitmap(bitmap)
+            decodeWithMlKit(bitmap)
+                ?: decodeQrFromBitmapZxing(bitmap)
         } finally {
             bitmap.recycle()
         }
     }
 
-    fun decodeQrFromBitmap(bitmap: Bitmap): String? {
-        // 1. Try full image
-        decodeSingle(bitmap)?.let { return it }
+    private fun decodeWithMlKit(bitmap: Bitmap): String? {
+        val options = BarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+            .build()
+        val scanner = BarcodeScanning.getClient(options)
+        return try {
+            val fullImage = InputImage.fromBitmap(bitmap, 0)
+            val fullResults = Tasks.await(scanner.process(fullImage), 8, TimeUnit.SECONDS)
+            fullResults.firstNotNullOfOrNull { it.rawValue?.trim()?.takeIf(String::isNotEmpty) }
+                ?.let { return it }
 
-        // 2. Try center-cropped 75% (helps when bank app screenshots have decorative frames)
-        if (bitmap.width >= 200 && bitmap.height >= 200) {
-            val cropW = (bitmap.width * 0.78f).toInt()
-            val cropH = (bitmap.height * 0.78f).toInt()
-            val x = (bitmap.width - cropW) / 2
-            val y = (bitmap.height - cropH) / 2
-            val cropped = Bitmap.createBitmap(bitmap, x, y, cropW, cropH)
+            // Retry with a padded copy (helps when bank screenshots touch the QR quiet zone)
+            val padded = addWhiteBorder(bitmap, 48)
             try {
-                decodeSingle(cropped)?.let { return it }
+                val paddedImage = InputImage.fromBitmap(padded, 0)
+                val paddedResults = Tasks.await(scanner.process(paddedImage), 6, TimeUnit.SECONDS)
+                paddedResults.firstNotNullOfOrNull { it.rawValue?.trim()?.takeIf(String::isNotEmpty) }
             } finally {
-                if (cropped !== bitmap) cropped.recycle()
+                if (padded !== bitmap) padded.recycle()
             }
+        } catch (e: Exception) {
+            Log.w(TAG, "ML Kit decode failed, falling back to ZXing", e)
+            null
+        } finally {
+            runCatching { scanner.close() }
+        }
+    }
+
+    fun decodeQrFromBitmapZxing(bitmap: Bitmap): String? {
+        // 1. Full image (original + white border)
+        decodeSingleZxing(bitmap)?.let { return it }
+        val paddedFull = addWhiteBorder(bitmap, 32)
+        try {
+            decodeSingleZxing(paddedFull)?.let { return it }
+        } finally {
+            if (paddedFull !== bitmap) paddedFull.recycle()
         }
 
-        // 3. Try slightly smaller downscale (helps smooth out noisy moire patterns)
-        if (bitmap.width > 900 || bitmap.height > 900) {
-            val scale = 800f / maxOf(bitmap.width, bitmap.height)
-            val scaled = Bitmap.createScaledBitmap(
-                bitmap,
-                (bitmap.width * scale).toInt().coerceAtLeast(1),
-                (bitmap.height * scale).toInt().coerceAtLeast(1),
-                true
+        // 2. Targeted crops matching common Vietnamese bank QR layouts
+        val w = bitmap.width
+        val h = bitmap.height
+        if (w >= 200 && h >= 200) {
+            val regions = listOf(
+                // Center 78%
+                floatArrayOf(0.11f, 0.11f, 0.89f, 0.89f),
+                // Upper-center (e.g. VPBank screenshot)
+                floatArrayOf(0.08f, 0.18f, 0.92f, 0.62f),
+                // Lower-center (e.g. VIB card)
+                floatArrayOf(0.15f, 0.34f, 0.85f, 0.86f),
+                // Tight center 64%
+                floatArrayOf(0.18f, 0.18f, 0.82f, 0.82f)
             )
-            try {
-                decodeSingle(scaled)?.let { return it }
-            } finally {
-                if (scaled !== bitmap) scaled.recycle()
+            for (r in regions) {
+                val left = (w * r[0]).toInt().coerceIn(0, w - 1)
+                val top = (h * r[1]).toInt().coerceIn(0, h - 1)
+                val right = (w * r[2]).toInt().coerceIn(left + 1, w)
+                val bottom = (h * r[3]).toInt().coerceIn(top + 1, h)
+                val cropped = Bitmap.createBitmap(bitmap, left, top, right - left, bottom - top)
+                val padded = addWhiteBorder(cropped, 28)
+                try {
+                    decodeSingleZxing(padded)?.let { return it }
+                } finally {
+                    if (padded !== cropped) padded.recycle()
+                    if (cropped !== bitmap) cropped.recycle()
+                }
             }
         }
 
         return null
     }
 
-    private fun decodeSingle(bitmap: Bitmap): String? {
+    private fun decodeSingleZxing(bitmap: Bitmap): String? {
         val width = bitmap.width
         val height = bitmap.height
         val pixels = IntArray(width * height)
@@ -100,6 +157,7 @@ object QrCodeHelper {
 
         val hints = EnumMap<DecodeHintType, Any>(DecodeHintType::class.java).apply {
             put(DecodeHintType.TRY_HARDER, true)
+            put(DecodeHintType.ALSO_INVERTED, true)
             put(DecodeHintType.POSSIBLE_FORMATS, listOf(BarcodeFormat.QR_CODE))
             put(DecodeHintType.CHARACTER_SET, "UTF-8")
         }
@@ -124,6 +182,18 @@ object QrCodeHelper {
             }
         }
         return null
+    }
+
+    private fun addWhiteBorder(source: Bitmap, borderPx: Int): Bitmap {
+        val out = Bitmap.createBitmap(
+            source.width + borderPx * 2,
+            source.height + borderPx * 2,
+            Bitmap.Config.ARGB_8888
+        )
+        val canvas = Canvas(out)
+        canvas.drawColor(Color.WHITE)
+        canvas.drawBitmap(source, borderPx.toFloat(), borderPx.toFloat(), null)
+        return out
     }
 
     fun renderQrBitmap(
@@ -154,7 +224,28 @@ object QrCodeHelper {
         }
     }
 
-    private fun loadScaledBitmap(context: Context, uri: Uri, maxDimension: Int): Bitmap? {
+    private fun loadDecodedBitmap(context: Context, uri: Uri, maxDimension: Int): Bitmap? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            try {
+                val source = ImageDecoder.createSource(context.contentResolver, uri)
+                return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    val outW = info.size.width
+                    val outH = info.size.height
+                    val largest = maxOf(outW, outH)
+                    if (largest > maxDimension) {
+                        val scale = maxDimension.toFloat() / largest.toFloat()
+                        decoder.setTargetSize(
+                            (outW * scale).toInt().coerceAtLeast(1),
+                            (outH * scale).toInt().coerceAtLeast(1)
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "ImageDecoder failed, falling back to BitmapFactory", e)
+            }
+        }
+
         val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use { stream ->
             BitmapFactory.decodeStream(stream, null, boundsOpts)
