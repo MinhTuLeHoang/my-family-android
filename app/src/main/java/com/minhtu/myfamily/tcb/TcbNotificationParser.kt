@@ -187,11 +187,24 @@ object TcbNotificationParser {
         }
     }
 
-    fun computeSummary(transactions: List<TcbTransaction>): TcbPeriodSummary {
+    /**
+     * Computes period totals and reconciles balance gaps per account so transactions
+     * missed while the banking app was in the foreground (in-app notifications only)
+     * are inferred from consecutive balance readings.
+     */
+    fun computeSummary(
+        transactions: List<TcbTransaction>,
+        baselineBalancesByAccount: Map<String, Long> = emptyMap()
+    ): TcbPeriodSummary {
         var totalIn = 0L
         var totalOut = 0L
         var countIn = 0
         var countOut = 0
+        var inferredInCount = 0
+        var inferredOutCount = 0
+        var inferredInTotal = 0L
+        var inferredOutTotal = 0L
+
         for (tx in transactions) {
             if (tx.direction == TcbDirection.IN) {
                 totalIn += tx.amount
@@ -201,17 +214,62 @@ object TcbNotificationParser {
                 countOut++
             }
         }
+
+        // Reconcile balance continuity chronologically per account
+        val byAccount = transactions
+            .sortedWith(compareBy<TcbTransaction> { it.occurredAtMillis }.thenBy { it.id })
+            .groupBy { it.accountHint.trim() }
+
+        for ((accountKey, accountTxs) in byAccount) {
+            var runningBalance: Long? = baselineBalancesByAccount[accountKey]
+            for (tx in accountTxs) {
+                val balanceAfter = tx.balanceAfter
+                if (balanceAfter != null) {
+                    if (runningBalance != null) {
+                        val expectedBefore = when (tx.direction) {
+                            TcbDirection.IN -> balanceAfter - tx.amount
+                            TcbDirection.OUT -> balanceAfter + tx.amount
+                        }
+                        val gap = expectedBefore - runningBalance
+                        when {
+                            gap > 0L -> {
+                                totalIn += gap
+                                inferredInTotal += gap
+                                countIn++
+                                inferredInCount++
+                            }
+                            gap < 0L -> {
+                                val missingOut = -gap
+                                totalOut += missingOut
+                                inferredOutTotal += missingOut
+                                countOut++
+                                inferredOutCount++
+                            }
+                        }
+                    }
+                    runningBalance = balanceAfter
+                } else if (runningBalance != null) {
+                    runningBalance += if (tx.direction == TcbDirection.IN) tx.amount else -tx.amount
+                }
+            }
+        }
+
         val latestBalance = transactions
             .sortedByDescending { it.occurredAtMillis }
             .firstOrNull { it.balanceAfter != null }
             ?.balanceAfter
+
         return TcbPeriodSummary(
             totalIn = totalIn,
             totalOut = totalOut,
             net = totalIn - totalOut,
             countIn = countIn,
             countOut = countOut,
-            latestBalance = latestBalance
+            latestBalance = latestBalance,
+            inferredInCount = inferredInCount,
+            inferredOutCount = inferredOutCount,
+            inferredInTotal = inferredInTotal,
+            inferredOutTotal = inferredOutTotal
         )
     }
 

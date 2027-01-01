@@ -274,4 +274,115 @@ class TcbNotificationParserTest {
         assertEquals(now, range.toMillis)
         assertFalse(range.fromExclusive)
     }
+
+    @Test
+    fun computeSummary_detectsMissingOutgoingInAppTransaction() {
+        val t1 = TcbNotificationParser.parse(
+            title = "+ VND 1,000,000",
+            text = "Tài khoản: 9029071966\nSố dư: VND 10,000,000\nLuong",
+            occurredAtMillis = 60_000L * 10
+        )!!
+        // User opens TCB in foreground and transfers -500,000 (no notification captured)
+        val t2 = TcbNotificationParser.parse(
+            title = "+ VND 200,000",
+            text = "Tài khoản: 9029071966\nSố dư: VND 9,700,000\nHoan tien",
+            occurredAtMillis = 60_000L * 20
+        )!!
+        val summary = TcbNotificationParser.computeSummary(listOf(t1, t2))
+        assertEquals(1_200_000L, summary.totalIn)
+        assertEquals(500_000L, summary.totalOut)
+        assertEquals(700_000L, summary.net)
+        assertEquals(2, summary.countIn)
+        assertEquals(1, summary.countOut)
+        assertEquals(0, summary.inferredInCount)
+        assertEquals(1, summary.inferredOutCount)
+        assertEquals(0L, summary.inferredInTotal)
+        assertEquals(500_000L, summary.inferredOutTotal)
+        assertEquals(9_700_000L, summary.latestBalance)
+    }
+
+    @Test
+    fun computeSummary_detectsMissingIncomingInAppTransaction() {
+        val t1 = TcbNotificationParser.parse(
+            title = "- VND 100,000",
+            text = "Tài khoản: 9029071966\nSố dư: VND 5,000,000\nAn sang",
+            occurredAtMillis = 60_000L * 10
+        )!!
+        // User receives +300,000 while app in foreground (no notification captured)
+        val t2 = TcbNotificationParser.parse(
+            title = "- VND 50,000",
+            text = "Tài khoản: 9029071966\nSố dư: VND 5,250,000\nCafe",
+            occurredAtMillis = 60_000L * 20
+        )!!
+        val summary = TcbNotificationParser.computeSummary(listOf(t1, t2))
+        assertEquals(300_000L, summary.totalIn)
+        assertEquals(150_000L, summary.totalOut)
+        assertEquals(150_000L, summary.net)
+        assertEquals(1, summary.inferredInCount)
+        assertEquals(0, summary.inferredOutCount)
+        assertEquals(300_000L, summary.inferredInTotal)
+        assertEquals(0L, summary.inferredOutTotal)
+    }
+
+    @Test
+    fun computeSummary_detectsGapAcrossCheckpointUsingBaselineBalance() {
+        val txAfterCheckpoint = TcbNotificationParser.parse(
+            title = "+ VND 100,000",
+            text = "Tài khoản: 9029071966\nSố dư: VND 9,600,000\nBan tra tien",
+            occurredAtMillis = 60_000L * 30
+        )!!
+        val summary = TcbNotificationParser.computeSummary(
+            transactions = listOf(txAfterCheckpoint),
+            baselineBalancesByAccount = mapOf("9029071966" to 10_000_000L)
+        )
+        assertEquals(100_000L, summary.totalIn)
+        assertEquals(500_000L, summary.totalOut)
+        assertEquals(-400_000L, summary.net)
+        assertEquals(1, summary.inferredOutCount)
+        assertEquals(500_000L, summary.inferredOutTotal)
+    }
+
+    @Test
+    fun computeSummary_nullBalanceIntermediateDoesNotCreateFalseGap() {
+        val t1 = TcbNotificationParser.parse(
+            title = "+ VND 1,000,000",
+            text = "Tài khoản: 9029071966\nSố dư: VND 10,000,000\nLuong",
+            occurredAtMillis = 60_000L * 10
+        )!!
+        val t2NoBalance = TcbNotificationParser.parse(
+            title = "- VND 500,000",
+            text = "Tài khoản: 9029071966\nChuyen khoan",
+            occurredAtMillis = 60_000L * 15
+        )!!
+        val t3 = TcbNotificationParser.parse(
+            title = "+ VND 200,000",
+            text = "Tài khoản: 9029071966\nSố dư: VND 9,700,000\nHoan tien",
+            occurredAtMillis = 60_000L * 20
+        )!!
+        val summary = TcbNotificationParser.computeSummary(listOf(t1, t2NoBalance, t3))
+        assertEquals(1_200_000L, summary.totalIn)
+        assertEquals(500_000L, summary.totalOut)
+        assertEquals(700_000L, summary.net)
+        assertEquals(0, summary.inferredInCount)
+        assertEquals(0, summary.inferredOutCount)
+    }
+
+    @Test
+    fun computeSummary_doesNotCrossReconcileDifferentAccounts() {
+        val accA = TcbNotificationParser.parse(
+            title = "+ VND 100,000",
+            text = "Tài khoản: 111111\nSố dư: VND 1,000,000\nA",
+            occurredAtMillis = 60_000L * 10
+        )!!
+        val accB = TcbNotificationParser.parse(
+            title = "+ VND 100,000",
+            text = "Tài khoản: 222222\nSố dư: VND 50,000,000\nB",
+            occurredAtMillis = 60_000L * 20
+        )!!
+        val summary = TcbNotificationParser.computeSummary(listOf(accA, accB))
+        assertEquals(200_000L, summary.totalIn)
+        assertEquals(0L, summary.totalOut)
+        assertEquals(0, summary.inferredInCount)
+        assertEquals(0, summary.inferredOutCount)
+    }
 }

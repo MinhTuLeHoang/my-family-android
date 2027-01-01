@@ -68,6 +68,7 @@ class TcbSummaryActivity : AppCompatActivity() {
     private lateinit var tvTotalOut: TextView
     private lateinit var tvCountSummary: TextView
     private lateinit var tvLatestBalance: TextView
+    private lateinit var tvInferredNotice: TextView
     private lateinit var tvLastCheckpoint: TextView
     private lateinit var btnConfirmSummary: MaterialButton
 
@@ -142,8 +143,17 @@ class TcbSummaryActivity : AppCompatActivity() {
         tvTotalOut = findViewById(R.id.tvTotalOut)
         tvCountSummary = findViewById(R.id.tvCountSummary)
         tvLatestBalance = findViewById(R.id.tvLatestBalance)
+        tvInferredNotice = findViewById(R.id.tvInferredNotice)
         tvLastCheckpoint = findViewById(R.id.tvLastCheckpoint)
         btnConfirmSummary = findViewById(R.id.btnConfirmSummary)
+
+        tvInferredNotice.background = DesignSystem.roundedBox(
+            context = this,
+            fillColor = ContextCompat.getColor(this, R.color.status_warn_soft),
+            strokeColor = ContextCompat.getColor(this, R.color.status_warn_border),
+            strokeWidthDp = 1f,
+            cornerRadiusDp = 12f
+        )
 
         togglePeriod.applyTheme(activeTheme)
         togglePeriod.setOptions(listOf("Tùy chỉnh", "Hôm nay", "Tháng này"), 0)
@@ -302,9 +312,11 @@ class TcbSummaryActivity : AppCompatActivity() {
             nowMillis = now
         )
         val items = db.getByRange(range)
-        val summary = TcbNotificationParser.computeSummary(items)
+        val baselines = db.getLatestBalancesBefore(range)
+        val summary = TcbNotificationParser.computeSummary(items, baselines)
+        val totalInferredCount = summary.inferredInCount + summary.inferredOutCount
 
-        topBar.badgeText = "${items.size} giao dịch"
+        topBar.badgeText = "${summary.countIn + summary.countOut} giao dịch"
 
         if (currentPeriod == TcbFilterPeriod.CUSTOM) {
             llCustomRange.visibility = View.VISIBLE
@@ -345,13 +357,32 @@ class TcbSummaryActivity : AppCompatActivity() {
         )
         tvTotalIn.text = "+${TcbNotificationParser.formatCurrency(summary.totalIn)}"
         tvTotalOut.text = "-${TcbNotificationParser.formatCurrency(summary.totalOut)}"
-        tvCountSummary.text = "${summary.countIn} khoản vào • ${summary.countOut} khoản ra"
+        tvCountSummary.text = if (totalInferredCount > 0) {
+            "${summary.countIn} khoản vào • ${summary.countOut} khoản ra (gồm $totalInferredCount bù chênh lệch)"
+        } else {
+            "${summary.countIn} khoản vào • ${summary.countOut} khoản ra"
+        }
 
         if (summary.latestBalance != null) {
             tvLatestBalance.visibility = View.VISIBLE
             tvLatestBalance.text = "Số dư gần nhất: ${TcbNotificationParser.formatCurrency(summary.latestBalance)}"
         } else {
             tvLatestBalance.visibility = View.GONE
+        }
+
+        if (totalInferredCount > 0) {
+            val parts = mutableListOf<String>()
+            if (summary.inferredInTotal > 0L) {
+                parts.add("+${TcbNotificationParser.formatCurrency(summary.inferredInTotal)}")
+            }
+            if (summary.inferredOutTotal > 0L) {
+                parts.add("-${TcbNotificationParser.formatCurrency(summary.inferredOutTotal)}")
+            }
+            tvInferredNotice.visibility = View.VISIBLE
+            tvInferredNotice.text =
+                "Đã tự động bù $totalInferredCount giao dịch chưa rõ (${parts.joinToString(" / ")}) từ chênh lệch số dư — có thể phát sinh khi mở ứng dụng ngân hàng."
+        } else {
+            tvInferredNotice.visibility = View.GONE
         }
 
         tvLastCheckpoint.text = if (checkpoint > 0L) {
@@ -371,7 +402,10 @@ class TcbSummaryActivity : AppCompatActivity() {
             customToMillis = customToMillis,
             nowMillis = now
         )
-        val summary = TcbNotificationParser.computeSummary(db.getByRange(range))
+        val items = db.getByRange(range)
+        val baselines = db.getLatestBalancesBefore(range)
+        val summary = TcbNotificationParser.computeSummary(items, baselines)
+        val totalInferredCount = summary.inferredInCount + summary.inferredOutCount
         val newCheckpoint = if (currentPeriod == TcbFilterPeriod.CUSTOM && customToMillis != null) {
             customToMillis!!
         } else {
@@ -384,6 +418,11 @@ class TcbSummaryActivity : AppCompatActivity() {
         }
         val toText = TcbNotificationParser.formatDateTime(newCheckpoint)
         val netPrefix = if (summary.net > 0L) "+" else ""
+        val inferredNote = if (totalInferredCount > 0) {
+            "\n(Đã gồm $totalInferredCount giao dịch bù từ chênh lệch số dư)"
+        } else {
+            ""
+        }
 
         AlertDialog.Builder(this)
             .setTitle("Xác nhận tổng kết xong?")
@@ -391,7 +430,7 @@ class TcbSummaryActivity : AppCompatActivity() {
                 "Khoảng thời gian: $fromText → $toText\n" +
                     "Chênh lệch: $netPrefix${TcbNotificationParser.formatCurrency(summary.net)}\n" +
                     "Tiền vào: +${TcbNotificationParser.formatCurrency(summary.totalIn)} • " +
-                    "Tiền ra: -${TcbNotificationParser.formatCurrency(summary.totalOut)}\n\n" +
+                    "Tiền ra: -${TcbNotificationParser.formatCurrency(summary.totalOut)}$inferredNote\n\n" +
                     "Mốc cũ sẽ được cập nhật thành $toText cho lần tổng kết tiếp theo."
             )
             .setNegativeButton("Hủy", null)

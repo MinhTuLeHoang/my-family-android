@@ -35,5 +35,9 @@ data class TcbPeriodSummary(
     val net: Long,
     val countIn: Int,
     val countOut: Int,
-    val latestBalance: Long?
+    val latestBalance: Long?,
+    val inferredInCount: Int = 0,
+    val inferredOutCount: Int = 0,
+    val inferredInTotal: Long = 0L,
+    val inferredOutTotal: Long = 0L
 )

@@ -138,6 +138,35 @@ class TcbDbHelper(context: Context) :
         return results
     }
 
+    /**
+     * Returns the most recent known balanceAfter per account strictly before the given range
+     * (or at/before when range.fromExclusive is true) so balance gaps across checkpoints are detected.
+     */
+    fun getLatestBalancesBefore(range: TcbDateRange): Map<String, Long> {
+        if (range.fromMillis <= 0L) return emptyMap()
+        val op = if (range.fromExclusive) "<=" else "<"
+        val balances = mutableMapOf<String, Long>()
+        readableDatabase.query(
+            TABLE_TRANSACTIONS,
+            arrayOf(COL_ACCOUNT_HINT, COL_BALANCE_AFTER),
+            "$COL_BALANCE_AFTER IS NOT NULL AND $COL_OCCURRED_AT $op ?",
+            arrayOf(range.fromMillis.toString()),
+            null,
+            null,
+            "$COL_OCCURRED_AT DESC"
+        ).use { cursor ->
+            val accountIdx = cursor.getColumnIndexOrThrow(COL_ACCOUNT_HINT)
+            val balanceIdx = cursor.getColumnIndexOrThrow(COL_BALANCE_AFTER)
+            while (cursor.moveToNext()) {
+                val accountKey = cursor.getString(accountIdx).trim()
+                if (accountKey !in balances && !cursor.isNull(balanceIdx)) {
+                    balances[accountKey] = cursor.getLong(balanceIdx)
+                }
+            }
+        }
+        return balances
+    }
+
     fun deleteById(id: String) {
         writableDatabase.delete(TABLE_TRANSACTIONS, "$COL_ID = ?", arrayOf(id))
     }
