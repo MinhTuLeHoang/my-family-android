@@ -460,6 +460,7 @@ object CalendarWidgetRenderer {
                 top + cellHeight - 2f * density
             )
 
+            val special = com.minhtu.myfamily.calendar.SpecialDays.getForDate(solar, lunar)
             when {
                 isSelected -> {
                     canvas.drawRoundRect(rect, 9f * density, 9f * density, selectedFillPaint)
@@ -469,12 +470,24 @@ object CalendarWidgetRenderer {
                     canvas.drawRoundRect(rect, 9f * density, 9f * density, todaySoftPaint)
                     canvas.drawRoundRect(rect, 9f * density, 9f * density, todayStrokePaint)
                 }
+
+                special != null && isCurrentMonth -> {
+                    markerPaint.color = special.softBgColor
+                    markerPaint.style = Paint.Style.FILL
+                    canvas.drawRoundRect(rect, 9f * density, 9f * density, markerPaint)
+                    markerPaint.color = special.borderColor
+                    markerPaint.style = Paint.Style.STROKE
+                    markerPaint.strokeWidth = 0.9f * density
+                    canvas.drawRoundRect(rect, 9f * density, 9f * density, markerPaint)
+                    markerPaint.style = Paint.Style.FILL
+                }
             }
 
             solarPaint.color = when {
                 isSelected -> Color.WHITE
                 isToday -> palette.primaryColor
                 !isCurrentMonth -> ColorUtils.setAlphaComponent(palette.textMuted, 120)
+                special != null -> special.accentColor
                 col == 6 -> palette.sundayColor
                 else -> palette.textPrimary
             }
@@ -482,12 +495,24 @@ object CalendarWidgetRenderer {
                 isSelected -> Color.argb(230, 255, 255, 255)
                 isToday -> palette.primaryColor
                 !isCurrentMonth -> ColorUtils.setAlphaComponent(palette.textMuted, 95)
+                special != null -> special.accentColor
                 lunar.day == 1 || lunar.day == 15 -> palette.lunarAccent
                 else -> palette.textSecondary
             }
 
             canvas.drawText(solar.day.toString(), cx, top + 13.5f * density, solarPaint)
             canvas.drawText(lunar.formatCellLabel(), cx, top + 23f * density, lunarPaint)
+
+            if (special != null && (isCurrentMonth || isSelected)) {
+                val iconDrawable = androidx.core.content.ContextCompat.getDrawable(context, special.iconRes)?.mutate()
+                if (iconDrawable != null) {
+                    val iconSize = (12.5f * density).toInt()
+                    val left = (rect.right - iconSize + 1.5f * density).toInt()
+                    val iconTop = (rect.top - 2.5f * density).toInt().coerceAtLeast(0)
+                    iconDrawable.setBounds(left, iconTop, left + iconSize, iconTop + iconSize)
+                    iconDrawable.draw(canvas)
+                }
+            }
 
             if (hasLunar || hasSolar) {
                 val markerY = top + 28f * density
