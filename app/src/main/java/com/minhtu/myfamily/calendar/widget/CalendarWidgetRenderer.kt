@@ -116,10 +116,8 @@ object CalendarWidgetRenderer {
         views.setImageViewResource(R.id.ivHeaderBadgeBg, R.drawable.bg_widget_badge)
         views.setInt(R.id.ivHeaderBadgeBg, "setColorFilter", badgeOpaque)
         views.setInt(R.id.ivHeaderBadgeBg, "setImageAlpha", badgeAlpha)
-        views.setTextViewText(R.id.tvWidgetBadgeMonth, "THG ${today.month}")
-        views.setTextColor(R.id.tvWidgetBadgeMonth, palette.primaryColor)
-        views.setTextViewText(R.id.tvWidgetBadgeDay, today.day.toString())
-        views.setTextColor(R.id.tvWidgetBadgeDay, palette.textPrimary)
+        views.setImageViewResource(R.id.ivHeaderBadgeIcon, R.drawable.ic_calendar)
+        views.setInt(R.id.ivHeaderBadgeIcon, "setColorFilter", palette.primaryColor)
 
         // Header month title & lunar subtitle
         views.setTextViewText(R.id.tvWidgetMonthTitle, "Tháng ${today.month}, ${today.year}")

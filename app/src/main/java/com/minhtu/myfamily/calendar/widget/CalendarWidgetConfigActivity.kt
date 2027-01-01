@@ -194,13 +194,9 @@ class CalendarWidgetConfigActivity : AppCompatActivity() {
             setColorFilter(androidx.core.graphics.ColorUtils.setAlphaComponent(palette.primarySoftColor, 255))
             imageAlpha = Color.alpha(palette.primarySoftColor)
         }
-        preview.findViewById<TextView>(R.id.tvWidgetBadgeMonth).apply {
-            text = "THG ${today.month}"
-            setTextColor(palette.primaryColor)
-        }
-        preview.findViewById<TextView>(R.id.tvWidgetBadgeDay).apply {
-            text = today.day.toString()
-            setTextColor(palette.textPrimary)
+        preview.findViewById<android.widget.ImageView>(R.id.ivHeaderBadgeIcon).apply {
+            setImageResource(R.drawable.ic_calendar)
+            setColorFilter(palette.primaryColor)
         }
 
         // Header text
