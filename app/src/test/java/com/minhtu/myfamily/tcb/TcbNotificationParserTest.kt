@@ -385,4 +385,77 @@ class TcbNotificationParserTest {
         assertEquals(0, summary.inferredInCount)
         assertEquals(0, summary.inferredOutCount)
     }
+
+    @Test
+    fun computeSummary_groupsMultipleUnknownGapsWithinSameDayIntoOneNetEntry() {
+        val base = java.util.Calendar.getInstance().apply {
+            set(2027, java.util.Calendar.JANUARY, 1, 8, 0, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val t1 = TcbNotificationParser.parse(
+            title = "+ VND 100,000",
+            text = "Tài khoản: 9029071966\nSố dư: VND 10,000,000\nT1",
+            occurredAtMillis = base
+        )!!
+        // Unknown -500,000 before T2
+        val t2 = TcbNotificationParser.parse(
+            title = "+ VND 100,000",
+            text = "Tài khoản: 9029071966\nSố dư: VND 9,600,000\nT2",
+            occurredAtMillis = base + 3_600_000L
+        )!!
+        // Unknown +200,000 before T3
+        val t3 = TcbNotificationParser.parse(
+            title = "+ VND 100,000",
+            text = "Tài khoản: 9029071966\nSố dư: VND 9,900,000\nT3",
+            occurredAtMillis = base + 7_200_000L
+        )!!
+        // Unknown -300,000 before T4
+        val t4 = TcbNotificationParser.parse(
+            title = "+ VND 100,000",
+            text = "Tài khoản: 9029071966\nSố dư: VND 9,700,000\nT4",
+            occurredAtMillis = base + 10_800_000L
+        )!!
+        val summary = TcbNotificationParser.computeSummary(listOf(t1, t2, t3, t4))
+        // Net unknown for the day: -500,000 + 200,000 - 300,000 = -600,000 (1 inferred OUT)
+        assertEquals(400_000L, summary.totalIn)
+        assertEquals(600_000L, summary.totalOut)
+        assertEquals(-200_000L, summary.net)
+        assertEquals(0, summary.inferredInCount)
+        assertEquals(1, summary.inferredOutCount)
+        assertEquals(600_000L, summary.inferredOutTotal)
+        assertEquals(4, summary.countIn)
+        assertEquals(1, summary.countOut)
+    }
+
+    @Test
+    fun computeSummary_keepsUnknownGapsSeparateAcrossDifferentDays() {
+        val day1 = java.util.Calendar.getInstance().apply {
+            set(2027, java.util.Calendar.JANUARY, 1, 9, 0, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val day2 = day1 + 24L * 3_600_000L
+        val t1 = TcbNotificationParser.parse(
+            title = "+ VND 100,000",
+            text = "Tài khoản: 9029071966\nSố dư: VND 10,000,000\nT1",
+            occurredAtMillis = day1
+        )!!
+        // Unknown -500,000 on day 1
+        val t2 = TcbNotificationParser.parse(
+            title = "+ VND 100,000",
+            text = "Tài khoản: 9029071966\nSố dư: VND 9,600,000\nT2",
+            occurredAtMillis = day1 + 3_600_000L
+        )!!
+        // Unknown -200,000 on day 2
+        val t3 = TcbNotificationParser.parse(
+            title = "+ VND 100,000",
+            text = "Tài khoản: 9029071966\nSố dư: VND 9,500,000\nT3",
+            occurredAtMillis = day2
+        )!!
+        val summary = TcbNotificationParser.computeSummary(listOf(t1, t2, t3))
+        assertEquals(300_000L, summary.totalIn)
+        assertEquals(700_000L, summary.totalOut)
+        assertEquals(0, summary.inferredInCount)
+        assertEquals(2, summary.inferredOutCount)
+        assertEquals(700_000L, summary.inferredOutTotal)
+    }
 }

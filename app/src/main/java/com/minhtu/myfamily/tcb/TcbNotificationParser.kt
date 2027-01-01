@@ -215,13 +215,15 @@ object TcbNotificationParser {
             }
         }
 
-        // Reconcile balance continuity chronologically per account
+        // Reconcile balance continuity chronologically per account and group gaps by calendar day
         val byAccount = transactions
             .sortedWith(compareBy<TcbTransaction> { it.occurredAtMillis }.thenBy { it.id })
             .groupBy { it.accountHint.trim() }
 
+        val dailyCal = java.util.Calendar.getInstance()
         for ((accountKey, accountTxs) in byAccount) {
             var runningBalance: Long? = baselineBalancesByAccount[accountKey]
+            val dailyNetGaps = linkedMapOf<Int, Long>()
             for (tx in accountTxs) {
                 val balanceAfter = tx.balanceAfter
                 if (balanceAfter != null) {
@@ -231,25 +233,34 @@ object TcbNotificationParser {
                             TcbDirection.OUT -> balanceAfter + tx.amount
                         }
                         val gap = expectedBefore - runningBalance
-                        when {
-                            gap > 0L -> {
-                                totalIn += gap
-                                inferredInTotal += gap
-                                countIn++
-                                inferredInCount++
-                            }
-                            gap < 0L -> {
-                                val missingOut = -gap
-                                totalOut += missingOut
-                                inferredOutTotal += missingOut
-                                countOut++
-                                inferredOutCount++
-                            }
+                        if (gap != 0L) {
+                            dailyCal.timeInMillis = tx.occurredAtMillis
+                            val dayKey = dailyCal.get(java.util.Calendar.YEAR) * 1000 +
+                                dailyCal.get(java.util.Calendar.DAY_OF_YEAR)
+                            dailyNetGaps[dayKey] = (dailyNetGaps[dayKey] ?: 0L) + gap
                         }
                     }
                     runningBalance = balanceAfter
                 } else if (runningBalance != null) {
                     runningBalance += if (tx.direction == TcbDirection.IN) tx.amount else -tx.amount
+                }
+            }
+
+            for (dailyGap in dailyNetGaps.values) {
+                when {
+                    dailyGap > 0L -> {
+                        totalIn += dailyGap
+                        inferredInTotal += dailyGap
+                        countIn++
+                        inferredInCount++
+                    }
+                    dailyGap < 0L -> {
+                        val missingOut = -dailyGap
+                        totalOut += missingOut
+                        inferredOutTotal += missingOut
+                        countOut++
+                        inferredOutCount++
+                    }
                 }
             }
         }
