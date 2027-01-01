@@ -462,7 +462,7 @@ class TcbSummaryActivity : AppCompatActivity() {
         val padH = DesignSystem.dp(this, 20f)
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(padH, DesignSystem.dp(this, 12f), padH, DesignSystem.dp(this, 8f))
+            setPadding(padH, DesignSystem.dp(this@TcbSummaryActivity, 12f), padH, DesignSystem.dp(this@TcbSummaryActivity, 8f))
         }
 
         container.addView(TextView(this).apply {
