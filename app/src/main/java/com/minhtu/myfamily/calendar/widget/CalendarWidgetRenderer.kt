@@ -334,10 +334,16 @@ object CalendarWidgetRenderer {
         row.setImageViewResource(R.id.ivItemDateBadgeBg, R.drawable.bg_widget_badge)
         row.setInt(R.id.ivItemDateBadgeBg, "setColorFilter", dayBadgeOpaque)
         row.setInt(R.id.ivItemDateBadgeBg, "setImageAlpha", dayBadgeAlpha)
+        val isLargeFont = com.minhtu.myfamily.ui.design.DesignSystem.isLargeFont(context)
         row.setTextViewText(R.id.tvItemDay, occurrence.day.toString())
         row.setTextColor(R.id.tvItemDay, badgeFg)
-        row.setTextViewText(R.id.tvItemType, if (isLunar) "ÂL" else "DL")
-        row.setTextColor(R.id.tvItemType, badgeFg)
+        if (isLargeFont) {
+            row.setViewVisibility(R.id.tvItemType, View.GONE)
+        } else {
+            row.setViewVisibility(R.id.tvItemType, View.VISIBLE)
+            row.setTextViewText(R.id.tvItemType, if (isLunar) "ÂL" else "DL")
+            row.setTextColor(R.id.tvItemType, badgeFg)
+        }
 
         row.setTextViewText(R.id.tvItemTitle, event.title)
         row.setTextColor(R.id.tvItemTitle, palette.textPrimary)
@@ -350,7 +356,7 @@ object CalendarWidgetRenderer {
         val countdown = when (daysUntil) {
             0 -> "Hôm nay"
             1 -> "Ngày mai"
-            else -> "Còn $daysUntil ngày"
+            else -> if (isLargeFont) "Còn $daysUntil..." else "Còn $daysUntil ngày"
         }
         row.setTextViewText(R.id.tvItemCountdown, countdown)
         row.setTextColor(R.id.tvItemCountdown, if (isToday) palette.primaryColor else badgeFg)

@@ -8,18 +8,21 @@
     <ImageView
         android:id="@+id/ivItemBg"
         android:layout_width="match_parent"
-        android:layout_height="46dp"
+        android:layout_height="match_parent"
         android:contentDescription="@null"
         android:scaleType="fitXY"
         android:src="@drawable/bg_widget_item" />
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="46dp"
+        android:layout_height="wrap_content"
+        android:minHeight="46dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="6dp"
-        android:paddingEnd="10dp">
+        android:paddingTop="6dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="6dp">
 
         <FrameLayout
             android:layout_width="34dp"
@@ -91,6 +94,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:text="Còn 3 ngày"
             android:textSize="10sp"
             android:textStyle="bold" />
