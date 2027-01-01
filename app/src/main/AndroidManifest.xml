@@ -113,6 +113,26 @@
                 android:resource="@xml/calendar_lockscreen_widget_info" />
         </receiver>
 
+        <activity
+            android:name=".qr.BankQrListActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <receiver
+            android:name=".qr.widget.BankQrWidgetProvider"
+            android:exported="true"
+            android:label="Ví QR ngân hàng">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.minhtu.myfamily.qr.ACTION_PREV_QR" />
+                <action android:name="com.minhtu.myfamily.qr.ACTION_NEXT_QR" />
+                <action android:name="com.minhtu.myfamily.qr.ACTION_SELECT_QR" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/bank_qr_widget_info" />
+        </receiver>
+
         <service
             android:name=".tcb.TcbNotificationListenerService"
             android:exported="true"
