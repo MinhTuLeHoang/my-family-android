@@ -21,6 +21,7 @@ class EventReminderReceiver : BroadcastReceiver() {
             Intent.ACTION_TIMEZONE_CHANGED -> {
                 EventReminderScheduler.rescheduleAll(context)
                 com.minhtu.myfamily.calendar.widget.CalendarWidgetProvider.refreshAll(context)
+                CalendarUnlockPopupService.syncServiceState(context)
             }
 
             EventReminderScheduler.ACTION_SHOW_REMINDER -> {
