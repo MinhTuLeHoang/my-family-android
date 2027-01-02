@@ -3,10 +3,15 @@ package com.minhtu.myfamily.calendar
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.GridLayoutManager
@@ -14,6 +19,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.floatingactionbutton.FloatingActionButton
+import com.google.android.material.materialswitch.MaterialSwitch
 import com.minhtu.myfamily.R
 import com.minhtu.myfamily.theme.AppTheme
 import com.minhtu.myfamily.theme.ThemeManager
@@ -42,6 +48,10 @@ class CalendarActivity : AppCompatActivity() {
     private lateinit var tvUpcomingCount: TextView
     private lateinit var tvUpcomingEmpty: TextView
     private lateinit var rvUpcomingEvents: RecyclerView
+    private lateinit var switchEnhancedReminder: MaterialSwitch
+    private lateinit var llEnhancedReminderFooter: View
+    private lateinit var tvEnhancedReminderStatus: TextView
+    private lateinit var btnPreviewEnhancedReminder: MaterialButton
 
     private lateinit var monthAdapter: CalendarMonthAdapter
     private lateinit var selectedDayAdapter: CalendarEventAdapter
@@ -52,6 +62,8 @@ class CalendarActivity : AppCompatActivity() {
     private var displayedMonth: Int = today.month
     private var displayedYear: Int = today.year
     private var allEvents: List<CalendarEvent> = emptyList()
+    private var waitingOverlayPermission: Boolean = false
+    private var bindingEnhancedSwitch: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         activeTheme = ThemeManager.applyStyle(this)
@@ -89,6 +101,27 @@ class CalendarActivity : AppCompatActivity() {
             return
         }
         today = EventReminderScheduler.todaySolarDate()
+        if (waitingOverlayPermission) {
+            waitingOverlayPermission = false
+            if (CalendarUnlockPopupService.canDrawOverlays(this)) {
+                CalendarEnhancedReminderPrefs.setEnabled(this, true)
+                CalendarEnhancedReminderPrefs.clearSnooze(this)
+                CalendarUnlockPopupService.syncServiceState(this)
+                Toast.makeText(
+                    this,
+                    "Đã cấp quyền và bật nhắc nhở nổi khi mở máy.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                Toast.makeText(
+                    this,
+                    "Bạn chưa cấp quyền hiển thị trên ứng dụng khác nên chưa thể bật nhắc nhở nổi.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+        renderEnhancedReminderCard()
+        CalendarUnlockPopupService.syncServiceState(this)
         refreshAll()
         updateTodayHolidayUi()
     }
@@ -132,6 +165,10 @@ class CalendarActivity : AppCompatActivity() {
         tvUpcomingCount = findViewById(R.id.tvUpcomingCount)
         tvUpcomingEmpty = findViewById(R.id.tvUpcomingEmpty)
         rvUpcomingEvents = findViewById(R.id.rvUpcomingEvents)
+        switchEnhancedReminder = findViewById(R.id.switchEnhancedReminder)
+        llEnhancedReminderFooter = findViewById(R.id.llEnhancedReminderFooter)
+        tvEnhancedReminderStatus = findViewById(R.id.tvEnhancedReminderStatus)
+        btnPreviewEnhancedReminder = findViewById(R.id.btnPreviewEnhancedReminder)
 
         monthAdapter = CalendarMonthAdapter(activeTheme) { cell ->
             selectedDate = cell.solar
@@ -194,6 +231,14 @@ class CalendarActivity : AppCompatActivity() {
             strokeWidthDp = 1f,
             cornerRadiusDp = 16f
         )
+
+        findViewById<View>(R.id.badgeEnhancedReminder).background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(activeTheme.primarySoftColor)
+        }
+        findViewById<ImageView>(R.id.ivEnhancedReminderIcon).imageTintList =
+            ColorStateList.valueOf(activeTheme.primaryColor)
+        btnPreviewEnhancedReminder.setTextColor(activeTheme.primaryColor)
     }
 
     private fun setupListeners() {
@@ -235,6 +280,90 @@ class CalendarActivity : AppCompatActivity() {
         findViewById<FloatingActionButton>(R.id.fabAddEvent).setOnClickListener {
             openCreateEvent(selectedDate)
         }
+        switchEnhancedReminder.setOnCheckedChangeListener { _, isChecked ->
+            if (bindingEnhancedSwitch) return@setOnCheckedChangeListener
+            if (isChecked) {
+                if (!CalendarUnlockPopupService.canDrawOverlays(this)) {
+                    bindingEnhancedSwitch = true
+                    switchEnhancedReminder.isChecked = false
+                    bindingEnhancedSwitch = false
+                    showOverlayPermissionDialog()
+                    return@setOnCheckedChangeListener
+                }
+                CalendarEnhancedReminderPrefs.setEnabled(this, true)
+                CalendarEnhancedReminderPrefs.clearSnooze(this)
+                CalendarUnlockPopupService.syncServiceState(this)
+                renderEnhancedReminderCard()
+                Toast.makeText(
+                    this,
+                    "Đã bật nhắc nhở nổi khi mở máy.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                CalendarEnhancedReminderPrefs.setEnabled(this, false)
+                CalendarUnlockPopupService.syncServiceState(this)
+                renderEnhancedReminderCard()
+                Toast.makeText(
+                    this,
+                    "Đã tắt nhắc nhở nổi khi mở máy.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+        btnPreviewEnhancedReminder.setOnClickListener {
+            if (!CalendarUnlockPopupService.canDrawOverlays(this)) {
+                showOverlayPermissionDialog()
+                return@setOnClickListener
+            }
+            CalendarUnlockPopupService.showPreview(this)
+        }
+    }
+
+    private fun renderEnhancedReminderCard() {
+        val enabled = CalendarEnhancedReminderPrefs.isEnabled(this)
+        val hasPermission = CalendarUnlockPopupService.canDrawOverlays(this)
+        val effectiveOn = enabled && hasPermission
+
+        bindingEnhancedSwitch = true
+        switchEnhancedReminder.isChecked = effectiveOn
+        bindingEnhancedSwitch = false
+
+        if (effectiveOn) {
+            llEnhancedReminderFooter.visibility = View.VISIBLE
+            tvEnhancedReminderStatus.text = "Đang bật • Tự hiện khi mở khóa máy nếu hôm đó có sự kiện."
+            tvEnhancedReminderStatus.setTextColor(activeTheme.primaryColor)
+        } else if (enabled && !hasPermission) {
+            llEnhancedReminderFooter.visibility = View.VISIBLE
+            tvEnhancedReminderStatus.text = "Chưa có quyền hiển thị trên ứng dụng khác. Hãy bật lại để cấp quyền."
+            tvEnhancedReminderStatus.setTextColor(ContextCompat.getColor(this, R.color.status_error))
+        } else {
+            llEnhancedReminderFooter.visibility = View.GONE
+        }
+    }
+
+    private fun showOverlayPermissionDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("Cần cấp quyền hiển thị")
+            .setMessage(
+                "Để hiện cửa sổ nhắc lịch ngay trên màn hình chính khi mở khóa điện thoại, bạn hãy bật quyền \"Hiển thị trên ứng dụng khác\" cho My Family ở màn hình tiếp theo nhé."
+            )
+            .setPositiveButton("Mở cài đặt") { _, _ ->
+                waitingOverlayPermission = true
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
+                runCatching { startActivity(intent) }.onFailure {
+                    waitingOverlayPermission = false
+                    Toast.makeText(
+                        this,
+                        "Thiết bị này không mở được trang cài đặt quyền hiển thị.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+            .setNegativeButton("Để sau", null)
+            .show()
     }
 
     private fun openCreateEvent(initialDate: SolarDate) {
