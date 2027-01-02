@@ -158,6 +158,7 @@ class BankQrPopupActivity : AppCompatActivity() {
             card.addView(TextView(ctx).apply {
                 text = item.accountNumber
                 textSize = 17.5f
+                gravity = Gravity.CENTER_HORIZONTAL
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(ContextCompat.getColor(ctx, R.color.text_primary))
                 setPadding(0, DesignSystem.dp(ctx, 14f), 0, 0)
@@ -167,6 +168,7 @@ class BankQrPopupActivity : AppCompatActivity() {
             card.addView(TextView(ctx).apply {
                 text = item.accountName
                 textSize = 13f
+                gravity = Gravity.CENTER_HORIZONTAL
                 setTextColor(ContextCompat.getColor(ctx, R.color.text_secondary))
                 setPadding(0, DesignSystem.dp(ctx, 2f), 0, 0)
             })
