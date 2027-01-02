@@ -6,8 +6,9 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.RemoteViews
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
@@ -22,18 +23,20 @@ import com.minhtu.myfamily.ui.design.DsTopBar
 
 /**
  * Reusable configuration screen for widgets with theme mode (System/Light/Dark),
- * background opacity slider, and live RemoteViews preview.
+ * background opacity slider, and direct in-process live View preview.
  */
 abstract class BaseSimpleWidgetConfigActivity : AppCompatActivity() {
 
     protected abstract val prefNamespace: String
     protected abstract val configTitle: String
     protected abstract val defaultStyle: SimpleWidgetStyle
+    protected open val previewHeightDp: Int = 152
 
-    protected abstract fun buildPreviewRemoteViews(
+    protected abstract fun inflatePreviewView(
+        parent: ViewGroup,
         appWidgetId: Int,
         style: SimpleWidgetStyle
-    ): RemoteViews
+    ): View
 
     protected abstract fun onApplyAndRefresh(appWidgetId: Int)
 
@@ -93,6 +96,10 @@ abstract class BaseSimpleWidgetConfigActivity : AppCompatActivity() {
         seekOpacity = findViewById(R.id.seekOpacity)
         btnApplyWidget = findViewById(R.id.btnApplyWidget)
 
+        flWidgetPreviewHost.layoutParams = flWidgetPreviewHost.layoutParams.apply {
+            height = DesignSystem.dp(this@BaseSimpleWidgetConfigActivity, previewHeightDp.toFloat())
+        }
+
         flPreviewContainer.background = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
             intArrayOf(
@@ -144,7 +151,7 @@ abstract class BaseSimpleWidgetConfigActivity : AppCompatActivity() {
         }
     }
 
-    private fun renderControlsAndPreview() {
+    protected fun renderControlsAndPreview() {
         val style = SimpleWidgetStyle(themeMode = themeMode, bgOpacityPercent = bgOpacityPercent)
         tvOpacityValue.text = "${bgOpacityPercent}%"
 
@@ -152,12 +159,15 @@ abstract class BaseSimpleWidgetConfigActivity : AppCompatActivity() {
         styleChoiceButton(btnThemeLight, themeMode == WidgetThemeMode.LIGHT)
         styleChoiceButton(btnThemeDark, themeMode == WidgetThemeMode.DARK)
 
-        runCatching {
-            val remoteViews = buildPreviewRemoteViews(appWidgetId, style)
-            val inflated = remoteViews.apply(this, flWidgetPreviewHost)
-            flWidgetPreviewHost.removeAllViews()
-            flWidgetPreviewHost.addView(inflated)
-        }
+        val previewView = inflatePreviewView(flWidgetPreviewHost, appWidgetId, style)
+        flWidgetPreviewHost.removeAllViews()
+        flWidgetPreviewHost.addView(
+            previewView,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
     }
 
     private fun styleChoiceButton(btn: MaterialButton, selected: Boolean) {
