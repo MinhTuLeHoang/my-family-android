@@ -197,6 +197,21 @@ class BankQrDbHelper(context: Context) :
         }
     }
 
+    fun saveOrder(orderedIds: List<String>) {
+        if (orderedIds.isEmpty()) return
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            orderedIds.forEachIndexed { idx, id ->
+                val values = ContentValues().apply { put(COL_SORT_ORDER, idx) }
+                db.update(TABLE_QRS, values, "$COL_ID = ?", arrayOf(id))
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     fun deleteById(id: String) {
         val db = writableDatabase
         db.beginTransaction()

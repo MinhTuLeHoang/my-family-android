@@ -1,8 +1,5 @@
 package com.minhtu.myfamily.qr
 
-import android.content.res.ColorStateList
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -11,27 +8,48 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
 import com.minhtu.myfamily.R
 import com.minhtu.myfamily.theme.AppTheme
 import com.minhtu.myfamily.ui.design.DesignSystem
+import java.util.Collections
 
 class BankQrAdapter(
     private val theme: AppTheme,
     private val onTapQr: (BankQrItem) -> Unit,
     private val onSetDefault: (BankQrItem) -> Unit,
-    private val onMoveUp: (BankQrItem) -> Unit,
-    private val onMoveDown: (BankQrItem) -> Unit,
     private val onEdit: (BankQrItem) -> Unit,
     private val onDelete: (BankQrItem) -> Unit
 ) : RecyclerView.Adapter<BankQrAdapter.QrViewHolder>() {
 
-    private var items: List<BankQrItem> = emptyList()
+    private val items: MutableList<BankQrItem> = mutableListOf()
     private val qrColors = QrCodeHelper.computeThemeQrColors(theme)
 
     fun submit(newItems: List<BankQrItem>) {
-        items = newItems
+        items.clear()
+        items.addAll(newItems)
         notifyDataSetChanged()
     }
+
+    fun swapItems(fromPosition: Int, toPosition: Int): Boolean {
+        if (fromPosition !in items.indices || toPosition !in items.indices) return false
+        if (fromPosition == toPosition) return false
+        if (fromPosition < toPosition) {
+            for (i in fromPosition until toPosition) {
+                Collections.swap(items, i, i + 1)
+            }
+        } else {
+            for (i in fromPosition downTo toPosition + 1) {
+                Collections.swap(items, i, i - 1)
+            }
+        }
+        notifyItemMoved(fromPosition, toPosition)
+        return true
+    }
+
+    fun getCurrentOrderIds(): List<String> = items.map { it.id }
+
+    fun canReorder(): Boolean = items.size > 1
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): QrViewHolder {
         val view = LayoutInflater.from(parent.context)
@@ -42,14 +60,11 @@ class BankQrAdapter(
     override fun onBindViewHolder(holder: QrViewHolder, position: Int) {
         holder.bind(
             item = items[position],
-            canMoveUp = position > 0,
-            canMoveDown = position < items.lastIndex,
+            showDragHint = items.size > 1,
             theme = theme,
             qrColors = qrColors,
             onTapQr = onTapQr,
             onSetDefault = onSetDefault,
-            onMoveUp = onMoveUp,
-            onMoveDown = onMoveDown,
             onEdit = onEdit,
             onDelete = onDelete
         )
@@ -58,33 +73,38 @@ class BankQrAdapter(
     override fun getItemCount(): Int = items.size
 
     class QrViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
-        private val card: View = itemView.findViewById(R.id.cardQrItem)
+        val card: MaterialCardView = itemView.findViewById(R.id.cardQrItem)
         private val ivQrThumb: ImageView = itemView.findViewById(R.id.ivQrThumb)
-        private val tvBankBadge: TextView = itemView.findViewById(R.id.tvBankBadge)
+        private val ivBankLogo: ImageView = itemView.findViewById(R.id.ivBankLogo)
         private val tvBankName: TextView = itemView.findViewById(R.id.tvBankName)
         private val tvDefaultBadge: TextView = itemView.findViewById(R.id.tvDefaultBadge)
         private val tvAccountNumber: TextView = itemView.findViewById(R.id.tvAccountNumber)
         private val tvAccountSubtitle: TextView = itemView.findViewById(R.id.tvAccountSubtitle)
-        private val btnMoveUp: ImageButton = itemView.findViewById(R.id.btnMoveUp)
-        private val btnMoveDown: ImageButton = itemView.findViewById(R.id.btnMoveDown)
+        private val llDragHint: View = itemView.findViewById(R.id.llDragHint)
+        private val ivDragHandle: ImageView = itemView.findViewById(R.id.ivDragHandle)
         private val btnSetDefault: MaterialButton = itemView.findViewById(R.id.btnSetDefault)
         private val btnEdit: MaterialButton = itemView.findViewById(R.id.btnEdit)
         private val btnDelete: ImageButton = itemView.findViewById(R.id.btnDelete)
 
         fun bind(
             item: BankQrItem,
-            canMoveUp: Boolean,
-            canMoveDown: Boolean,
+            showDragHint: Boolean,
             theme: AppTheme,
             qrColors: QrCodeHelper.QrColorPair,
             onTapQr: (BankQrItem) -> Unit,
             onSetDefault: (BankQrItem) -> Unit,
-            onMoveUp: (BankQrItem) -> Unit,
-            onMoveDown: (BankQrItem) -> Unit,
             onEdit: (BankQrItem) -> Unit,
             onDelete: (BankQrItem) -> Unit
         ) {
             val ctx = itemView.context
+            // Ensure recycled cards reset drag animation state
+            itemView.scaleX = 1f
+            itemView.scaleY = 1f
+            itemView.alpha = 1f
+            card.cardElevation = 0f
+            card.strokeWidth = DesignSystem.dp(ctx, 1f)
+            card.strokeColor = theme.borderColor
+
             ivQrThumb.background = DesignSystem.roundedBox(
                 context = ctx,
                 fillColor = qrColors.bgColor,
@@ -107,13 +127,13 @@ class BankQrAdapter(
                 ivQrThumb.setImageResource(R.drawable.ic_qr_code)
             }
 
-            val badgeColor = runCatching { Color.parseColor(item.brandColorHex) }
-                .getOrDefault(theme.primaryColor)
-            tvBankBadge.text = item.bankCode.take(4).ifBlank { "QR" }
-            tvBankBadge.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(badgeColor)
-            }
+            // 1:1 bank/e-wallet logo (overrides to ZaloPay/MoMo when label matches)
+            BankLogoResolver.applyLogoToImageView(
+                imageView = ivBankLogo,
+                item = item,
+                fallbackColor = theme.primaryColor,
+                sizePx = DesignSystem.dp(ctx, 34f).coerceAtLeast(96)
+            )
 
             // Label overrides bankName when provided
             val hasCustomLabel = item.label.isNotBlank()
@@ -133,14 +153,8 @@ class BankQrAdapter(
                 DesignSystem.styleTonalButton(btnSetDefault, theme)
             }
 
-            btnMoveUp.imageTintList = ColorStateList.valueOf(theme.primaryColor)
-            btnMoveDown.imageTintList = ColorStateList.valueOf(theme.primaryColor)
-            btnMoveUp.isEnabled = canMoveUp
-            btnMoveUp.alpha = if (canMoveUp) 1f else 0.25f
-            btnMoveDown.isEnabled = canMoveDown
-            btnMoveDown.alpha = if (canMoveDown) 1f else 0.25f
-            btnMoveUp.visibility = if (canMoveUp || canMoveDown) View.VISIBLE else View.GONE
-            btnMoveDown.visibility = if (canMoveUp || canMoveDown) View.VISIBLE else View.GONE
+            llDragHint.visibility = if (showDragHint) View.VISIBLE else View.GONE
+            ivDragHandle.setColorFilter(theme.primaryColor)
 
             DesignSystem.styleOutlinedButton(btnEdit, theme)
 
@@ -162,8 +176,6 @@ class BankQrAdapter(
 
             card.setOnClickListener { onTapQr(item) }
             btnSetDefault.setOnClickListener { onSetDefault(item) }
-            btnMoveUp.setOnClickListener { onMoveUp(item) }
-            btnMoveDown.setOnClickListener { onMoveDown(item) }
             btnEdit.setOnClickListener { onEdit(item) }
             btnDelete.setOnClickListener { onDelete(item) }
         }

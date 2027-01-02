@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.ViewGroup
@@ -87,8 +86,6 @@ class BankQrPopupActivity : AppCompatActivity() {
             }
         }
 
-        val badgeColor = runCatching { Color.parseColor(item.brandColorHex) }
-            .getOrDefault(activeTheme.primaryColor)
         val headerRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -99,20 +96,19 @@ class BankQrPopupActivity : AppCompatActivity() {
                 bottomMargin = DesignSystem.dp(ctx, 14f)
             }
         }
-        headerRow.addView(TextView(ctx).apply {
-            val size = DesignSystem.dp(ctx, 36f)
+        headerRow.addView(ImageView(ctx).apply {
+            val size = DesignSystem.dp(ctx, 38f)
             layoutParams = LinearLayout.LayoutParams(size, size).apply {
                 marginEnd = DesignSystem.dp(ctx, 10f)
             }
-            gravity = Gravity.CENTER
-            text = item.bankCode.take(4).ifBlank { "QR" }
-            textSize = 9.5f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(badgeColor)
-            }
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "Biểu tượng ngân hàng"
+            BankLogoResolver.applyLogoToImageView(
+                imageView = this,
+                item = item,
+                fallbackColor = activeTheme.primaryColor,
+                sizePx = size.coerceAtLeast(96)
+            )
         })
         val titleCol = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
