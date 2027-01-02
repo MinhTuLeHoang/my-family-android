@@ -7,22 +7,19 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.Typeface
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import com.minhtu.myfamily.R
+import com.minhtu.myfamily.qr.BankLogoResolver
 import com.minhtu.myfamily.qr.BankQrDbHelper
 import com.minhtu.myfamily.qr.BankQrItem
 import com.minhtu.myfamily.qr.BankQrListActivity
 import com.minhtu.myfamily.qr.BankQrPopupActivity
 import com.minhtu.myfamily.qr.BankQrPreferences
 import com.minhtu.myfamily.qr.QrCodeHelper
-import com.minhtu.myfamily.theme.AppTheme
 import com.minhtu.myfamily.theme.ThemeManager
 import com.minhtu.myfamily.ui.widget.SimpleWidgetStyle
 import com.minhtu.myfamily.ui.widget.SimpleWidgetStylePrefs
@@ -188,13 +185,14 @@ class BankQrWidgetProvider : AppWidgetProvider() {
             val currentIdx = resolveCurrentIndex(context, appWidgetId, items)
             val activeItem = items[currentIdx]
 
-            // Active circular bank logo badge
-            val activeLogoBmp = createBankLogoBitmap(
-                shortCode = activeItem.bankCode.take(4).ifBlank { "QR" },
-                brandColorHex = activeItem.brandColorHex,
-                isSelected = true,
-                theme = theme,
-                drawRing = false
+            // Active 1:1 bank/e-wallet logo (overrides to ZaloPay/MoMo when label matches)
+            val activeLogoBmp = BankLogoResolver.renderSquareLogoBitmap(
+                context = context,
+                item = activeItem,
+                sizePx = 84,
+                fallbackColor = theme.primaryColor,
+                ringColor = null,
+                alpha = 255
             )
             views.setImageViewBitmap(R.id.ivQrWidgetActiveLogo, activeLogoBmp)
 
@@ -296,12 +294,14 @@ class BankQrWidgetProvider : AppWidgetProvider() {
                 visibleItems.forEach { item ->
                     val logoView = RemoteViews(context.packageName, R.layout.widget_bank_qr_logo)
                     val isSelected = item.id == activeItem.id
-                    val badgeBmp = createBankLogoBitmap(
-                        shortCode = item.bankCode.take(4).ifBlank { "QR" },
-                        brandColorHex = item.brandColorHex,
-                        isSelected = isSelected,
-                        theme = theme,
-                        drawRing = isSelected
+                    val badgeBmp = BankLogoResolver.renderSquareLogoBitmap(
+                        context = context,
+                        item = item,
+                        sizePx = 76,
+                        fallbackColor = theme.primaryColor,
+                        ringColor = if (isSelected) theme.primaryColor else null,
+                        ringWidthPx = 5f,
+                        alpha = if (isSelected) 255 else 190
                     )
                     logoView.setImageViewBitmap(R.id.ivBankLogoDot, badgeBmp)
 
@@ -339,52 +339,6 @@ class BankQrWidgetProvider : AppWidgetProvider() {
             }
 
             return views
-        }
-
-        private fun createBankLogoBitmap(
-            shortCode: String,
-            brandColorHex: String,
-            isSelected: Boolean,
-            theme: AppTheme,
-            drawRing: Boolean
-        ): Bitmap {
-            val size = 72
-            val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bmp)
-            val cx = size / 2f
-            val cy = size / 2f
-            val fillColor = runCatching { Color.parseColor(brandColorHex) }
-                .getOrDefault(theme.primaryColor)
-
-            if (drawRing) {
-                val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = theme.primaryColor
-                    style = Paint.Style.STROKE
-                    strokeWidth = 6f
-                }
-                canvas.drawCircle(cx, cy, cx - 3f, ringPaint)
-            }
-
-            val circlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = fillColor
-                alpha = if (isSelected) 255 else 175
-            }
-            val innerRadius = if (drawRing) cx - 9f else cx - 4f
-            canvas.drawCircle(cx, cy, innerRadius, circlePaint)
-
-            val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
-                textAlign = Paint.Align.CENTER
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                textSize = when {
-                    shortCode.length >= 4 -> 18f
-                    shortCode.length == 3 -> 21f
-                    else -> 24f
-                }
-            }
-            val yOffset = (textPaint.descent() + textPaint.ascent()) / 2f
-            canvas.drawText(shortCode, cx, cy - yOffset, textPaint)
-            return bmp
         }
     }
 }

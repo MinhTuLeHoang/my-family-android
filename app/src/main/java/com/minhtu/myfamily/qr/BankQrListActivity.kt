@@ -11,8 +11,10 @@ import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.widget.CheckBox
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -24,6 +26,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
@@ -114,23 +117,91 @@ class BankQrListActivity : AppCompatActivity() {
                     Toast.LENGTH_SHORT
                 ).show()
             },
-            onMoveUp = { item ->
-                if (db.moveItem(item.id, moveUp = true)) {
-                    BankQrWidgetProvider.refreshAll(this)
-                    refreshList()
-                }
-            },
-            onMoveDown = { item ->
-                if (db.moveItem(item.id, moveUp = false)) {
-                    BankQrWidgetProvider.refreshAll(this)
-                    refreshList()
-                }
-            },
             onEdit = { item -> showSaveQrDialog(existing = item, decodedPayload = item.payload) },
             onDelete = { item -> confirmDelete(item) }
         )
         rvBankQrs.layoutManager = LinearLayoutManager(this)
         rvBankQrs.adapter = adapter
+        attachDragReorderHelper()
+    }
+
+    private fun attachDragReorderHelper() {
+        val interpolator = DecelerateInterpolator()
+        val dragCallback = object : ItemTouchHelper.SimpleCallback(
+            ItemTouchHelper.UP or ItemTouchHelper.DOWN,
+            0
+        ) {
+            private var startOrder: List<String> = emptyList()
+
+            override fun isLongPressDragEnabled(): Boolean = adapter.canReorder()
+
+            override fun getMovementFlags(
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder
+            ): Int {
+                val dragFlags = if (adapter.canReorder()) {
+                    ItemTouchHelper.UP or ItemTouchHelper.DOWN
+                } else {
+                    0
+                }
+                return makeMovementFlags(dragFlags, 0)
+            }
+
+            override fun onMove(
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder,
+                target: RecyclerView.ViewHolder
+            ): Boolean {
+                return adapter.swapItems(viewHolder.adapterPosition, target.adapterPosition)
+            }
+
+            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) = Unit
+
+            override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
+                super.onSelectedChanged(viewHolder, actionState)
+                if (actionState == ItemTouchHelper.ACTION_STATE_DRAG && viewHolder is BankQrAdapter.QrViewHolder) {
+                    startOrder = adapter.getCurrentOrderIds()
+                    val v = viewHolder.itemView
+                    val ctx = v.context
+                    v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    v.animate()
+                        .scaleX(1.03f)
+                        .scaleY(1.03f)
+                        .alpha(0.96f)
+                        .setDuration(140)
+                        .setInterpolator(interpolator)
+                        .start()
+                    viewHolder.card.cardElevation = DesignSystem.dp(ctx, 14f).toFloat()
+                    viewHolder.card.strokeWidth = DesignSystem.dp(ctx, 2f)
+                    viewHolder.card.strokeColor = activeTheme.primaryColor
+                }
+            }
+
+            override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+                super.clearView(recyclerView, viewHolder)
+                if (viewHolder is BankQrAdapter.QrViewHolder) {
+                    val v = viewHolder.itemView
+                    val ctx = v.context
+                    v.animate()
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .alpha(1f)
+                        .setDuration(160)
+                        .setInterpolator(interpolator)
+                        .start()
+                    viewHolder.card.cardElevation = 0f
+                    viewHolder.card.strokeWidth = DesignSystem.dp(ctx, 1f)
+                    viewHolder.card.strokeColor = activeTheme.borderColor
+                }
+                val newOrder = adapter.getCurrentOrderIds()
+                if (startOrder.isNotEmpty() && newOrder != startOrder) {
+                    db.saveOrder(newOrder)
+                    BankQrWidgetProvider.refreshAll(this@BankQrListActivity)
+                }
+                startOrder = emptyList()
+            }
+        }
+        ItemTouchHelper(dragCallback).attachToRecyclerView(rvBankQrs)
     }
 
     private fun setupListeners() {
@@ -482,8 +553,6 @@ class BankQrListActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_HORIZONTAL
         }
 
-        val badgeColor = runCatching { Color.parseColor(item.brandColorHex) }
-            .getOrDefault(activeTheme.primaryColor)
         val headerRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -494,23 +563,22 @@ class BankQrListActivity : AppCompatActivity() {
                 bottomMargin = DesignSystem.dp(ctx, 14f)
             }
         }
-        headerRow.addView(TextView(ctx).apply {
-            val size = DesignSystem.dp(ctx, 34f)
+        headerRow.addView(ImageView(ctx).apply {
+            val size = DesignSystem.dp(ctx, 36f)
             layoutParams = LinearLayout.LayoutParams(size, size).apply {
                 marginEnd = DesignSystem.dp(ctx, 10f)
             }
-            gravity = Gravity.CENTER
-            text = item.bankCode.take(4).ifBlank { "QR" }
-            textSize = 9.5f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(badgeColor)
-            }
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "Biểu tượng ngân hàng"
+            BankLogoResolver.applyLogoToImageView(
+                imageView = this,
+                item = item,
+                fallbackColor = activeTheme.primaryColor,
+                sizePx = size.coerceAtLeast(96)
+            )
         })
         headerRow.addView(TextView(ctx).apply {
-            text = item.bankName.ifBlank { item.label.ifBlank { "Mã QR nhận tiền" } }
+            text = item.label.ifBlank { item.bankName.ifBlank { "Mã QR nhận tiền" } }
             textSize = 18f
             setTypeface(null, Typeface.BOLD)
             setTextColor(ContextCompat.getColor(ctx, R.color.text_primary))

@@ -44,16 +44,12 @@
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
-                    <TextView
-                        android:id="@+id/tvBankBadge"
-                        android:layout_width="32dp"
-                        android:layout_height="32dp"
-                        android:gravity="center"
-                        android:maxLines="1"
-                        android:text="TCB"
-                        android:textColor="@android:color/white"
-                        android:textSize="9sp"
-                        android:textStyle="bold" />
+                    <ImageView
+                        android:id="@+id/ivBankLogo"
+                        android:layout_width="34dp"
+                        android:layout_height="34dp"
+                        android:contentDescription="Biểu tượng ngân hàng"
+                        android:scaleType="fitCenter" />
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -120,28 +116,32 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <ImageButton
-                android:id="@+id/btnMoveUp"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="Di chuyển lên"
-                android:padding="5dp"
-                android:rotation="90"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_chevron_left" />
+            <LinearLayout
+                android:id="@+id/llDragHint"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:alpha="0.72"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingTop="4dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="4dp">
 
-            <ImageButton
-                android:id="@+id/btnMoveDown"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:layout_marginEnd="6dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="Di chuyển xuống"
-                android:padding="5dp"
-                android:rotation="-90"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_chevron_left" />
+                <ImageView
+                    android:id="@+id/ivDragHandle"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:contentDescription="Nhấn giữ để kéo đổi thứ tự"
+                    android:src="@drawable/ic_drag_handle" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="3dp"
+                    android:text="Giữ để kéo"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp" />
+            </LinearLayout>
 
             <View
                 android:layout_width="0dp"
