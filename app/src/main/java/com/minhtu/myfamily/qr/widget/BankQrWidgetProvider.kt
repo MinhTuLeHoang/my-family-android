@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
@@ -34,6 +35,16 @@ class BankQrWidgetProvider : AppWidgetProvider() {
         appWidgetIds.forEach { id ->
             updateWidget(context, appWidgetManager, id)
         }
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        updateWidget(context, appWidgetManager, appWidgetId, newOptions)
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
@@ -78,6 +89,12 @@ class BankQrWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    enum class QrWidgetLayoutMode {
+        TINY_1X1,
+        COMPACT_4X1,
+        REGULAR
+    }
+
     companion object {
         const val STYLE_NAMESPACE = "bank_qr_widget"
         const val ACTION_PREV_QR = "com.minhtu.myfamily.qr.ACTION_PREV_QR"
@@ -86,10 +103,44 @@ class BankQrWidgetProvider : AppWidgetProvider() {
         const val EXTRA_QR_ID = "extra_qr_id"
 
         private const val MAX_LOGO_BADGES = 5
+        private const val MAX_LOGO_BADGES_1X1 = 3
+        private const val DEFAULT_WIDTH_DP = 320
+        private const val DEFAULT_HEIGHT_DP = 80
+        private const val TINY_MAX_WIDTH_DP = 150
+        private const val COMPACT_MAX_HEIGHT_DP = 110
+
         private val DEFAULT_STYLE = SimpleWidgetStyle(
             themeMode = com.minhtu.myfamily.calendar.widget.WidgetThemeMode.LIGHT,
             bgOpacityPercent = 97
         )
+
+        fun resolveLayoutMode(widthDp: Int, heightDp: Int): QrWidgetLayoutMode {
+            return when {
+                widthDp < TINY_MAX_WIDTH_DP -> QrWidgetLayoutMode.TINY_1X1
+                heightDp < COMPACT_MAX_HEIGHT_DP -> QrWidgetLayoutMode.COMPACT_4X1
+                else -> QrWidgetLayoutMode.REGULAR
+            }
+        }
+
+        fun resolveLayoutMode(options: Bundle?): QrWidgetLayoutMode {
+            val widthDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+                ?.takeIf { it > 0 } ?: DEFAULT_WIDTH_DP
+            val heightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+                ?.takeIf { it > 0 }
+                ?: options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+                    ?.takeIf { it > 0 }
+                ?: DEFAULT_HEIGHT_DP
+            return resolveLayoutMode(widthDp, heightDp)
+        }
+
+        fun selectVisibleWindowIndices(totalSize: Int, currentIdx: Int, maxCount: Int): List<Int> {
+            if (totalSize <= 0 || maxCount <= 0) return emptyList()
+            if (totalSize <= maxCount) return (0 until totalSize).toList()
+            val safeIdx = currentIdx.coerceIn(0, totalSize - 1)
+            val half = maxCount / 2
+            val start = (safeIdx - half).coerceIn(0, totalSize - maxCount)
+            return (start until start + maxCount).toList()
+        }
 
         fun refreshAll(context: Context) {
             val appContext = context.applicationContext
@@ -114,9 +165,11 @@ class BankQrWidgetProvider : AppWidgetProvider() {
         fun updateWidget(
             context: Context,
             appWidgetManager: AppWidgetManager,
-            appWidgetId: Int
+            appWidgetId: Int,
+            options: Bundle? = null
         ) {
-            val views = buildRemoteViews(context, appWidgetId)
+            val resolvedOptions = options ?: appWidgetManager.getAppWidgetOptions(appWidgetId)
+            val views = buildRemoteViews(context, appWidgetId, options = resolvedOptions)
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
 
@@ -137,9 +190,16 @@ class BankQrWidgetProvider : AppWidgetProvider() {
         fun buildRemoteViews(
             context: Context,
             appWidgetId: Int,
-            styleOverride: SimpleWidgetStyle? = null
+            styleOverride: SimpleWidgetStyle? = null,
+            options: Bundle? = null
         ): RemoteViews {
-            val views = RemoteViews(context.packageName, R.layout.widget_bank_qr)
+            val mode = resolveLayoutMode(options)
+            val layoutRes = when (mode) {
+                QrWidgetLayoutMode.TINY_1X1 -> R.layout.widget_bank_qr_1x1
+                QrWidgetLayoutMode.COMPACT_4X1 -> R.layout.widget_bank_qr_compact
+                QrWidgetLayoutMode.REGULAR -> R.layout.widget_bank_qr
+            }
+            val views = RemoteViews(context.packageName, layoutRes)
             val theme = ThemeManager.getActiveTheme(context)
             val style = styleOverride ?: SimpleWidgetStylePrefs.get(
                 context = context,
@@ -163,8 +223,10 @@ class BankQrWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.llQrWidgetEmpty, View.VISIBLE)
                 views.setViewVisibility(R.id.llQrWidgetContent, View.GONE)
                 views.setInt(R.id.ivQrWidgetEmptyIcon, "setColorFilter", theme.primaryColor)
-                views.setTextColor(R.id.tvQrWidgetEmptyTitle, primaryText)
-                views.setTextColor(R.id.tvQrWidgetEmptyHint, secondaryText)
+                if (mode != QrWidgetLayoutMode.TINY_1X1) {
+                    views.setTextColor(R.id.tvQrWidgetEmptyTitle, primaryText)
+                    views.setTextColor(R.id.tvQrWidgetEmptyHint, secondaryText)
+                }
 
                 val openAppIntent = Intent(context, BankQrListActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -185,43 +247,16 @@ class BankQrWidgetProvider : AppWidgetProvider() {
             val currentIdx = resolveCurrentIndex(context, appWidgetId, items)
             val activeItem = items[currentIdx]
 
-            // Active 1:1 bank/e-wallet logo (overrides to ZaloPay/MoMo when label matches)
-            val activeLogoBmp = BankLogoResolver.renderSquareLogoBitmap(
-                context = context,
-                item = activeItem,
-                sizePx = 84,
-                fallbackColor = theme.primaryColor,
-                ringColor = null,
-                alpha = 255
-            )
-            views.setImageViewBitmap(R.id.ivQrWidgetActiveLogo, activeLogoBmp)
-
-            // Label overrides bankName on widget when user provided a custom label
-            val hasCustomLabel = activeItem.label.isNotBlank()
-            val displayTitle = activeItem.label.ifBlank { activeItem.bankName.ifBlank { "Mã QR" } }
-            views.setTextViewText(R.id.tvQrWidgetBankName, displayTitle)
-            views.setTextColor(R.id.tvQrWidgetBankName, primaryText)
-
-            val subtitleParts = mutableListOf<String>()
-            if (hasCustomLabel && activeItem.bankName.isNotBlank()) {
-                subtitleParts.add(activeItem.bankName)
-            }
-            if (activeItem.accountNumber.isNotBlank()) {
-                subtitleParts.add(activeItem.accountNumber)
-            }
-            val accountLine = subtitleParts.joinToString(" • ").ifBlank { activeItem.accountName }
-            views.setTextViewText(R.id.tvQrWidgetAccount, accountLine)
-            views.setTextColor(R.id.tvQrWidgetAccount, secondaryText)
-
             // QR box background tinted softly with active theme
             views.setImageViewResource(R.id.ivQrCodeBg, R.drawable.bg_widget_item)
             views.setInt(R.id.ivQrCodeBg, "setColorFilter", ColorUtils.setAlphaComponent(qrColors.bgColor, 255))
 
             // Render crisp high-contrast theme-synced QR bitmap (RGB_565 keeps IPC ~156KB)
+            val qrSizePx = if (mode == QrWidgetLayoutMode.TINY_1X1) 240 else 280
             runCatching {
                 QrCodeHelper.renderQrBitmap(
                     payload = activeItem.payload,
-                    sizePx = 280,
+                    sizePx = qrSizePx,
                     fgColor = qrColors.fgColor,
                     bgColor = qrColors.bgColor,
                     marginModules = 2,
@@ -245,19 +280,54 @@ class BankQrWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setOnClickPendingIntent(R.id.flQrCodeBox, popupPi)
-            views.setOnClickPendingIntent(R.id.tvQrWidgetBankName, popupPi)
-            views.setOnClickPendingIntent(R.id.tvQrWidgetAccount, popupPi)
-            views.setOnClickPendingIntent(R.id.ivQrWidgetActiveLogo, popupPi)
+
+            if (mode != QrWidgetLayoutMode.TINY_1X1) {
+                // Active 1:1 bank/e-wallet logo (overrides to ZaloPay/MoMo when label matches)
+                val activeLogoBmp = BankLogoResolver.renderSquareLogoBitmap(
+                    context = context,
+                    item = activeItem,
+                    sizePx = 84,
+                    fallbackColor = theme.primaryColor,
+                    ringColor = null,
+                    alpha = 255
+                )
+                views.setImageViewBitmap(R.id.ivQrWidgetActiveLogo, activeLogoBmp)
+
+                // Label overrides bankName on widget when user provided a custom label
+                val hasCustomLabel = activeItem.label.isNotBlank()
+                val displayTitle = activeItem.label.ifBlank { activeItem.bankName.ifBlank { "Mã QR" } }
+                views.setTextViewText(R.id.tvQrWidgetBankName, displayTitle)
+                views.setTextColor(R.id.tvQrWidgetBankName, primaryText)
+
+                val subtitleParts = mutableListOf<String>()
+                if (hasCustomLabel && activeItem.bankName.isNotBlank()) {
+                    subtitleParts.add(activeItem.bankName)
+                }
+                if (activeItem.accountNumber.isNotBlank()) {
+                    subtitleParts.add(activeItem.accountNumber)
+                }
+                val accountLine = subtitleParts.joinToString(" • ").ifBlank { activeItem.accountName }
+                views.setTextViewText(R.id.tvQrWidgetAccount, accountLine)
+                views.setTextColor(R.id.tvQrWidgetAccount, secondaryText)
+
+                views.setOnClickPendingIntent(R.id.tvQrWidgetBankName, popupPi)
+                views.setOnClickPendingIntent(R.id.tvQrWidgetAccount, popupPi)
+                views.setOnClickPendingIntent(R.id.ivQrWidgetActiveLogo, popupPi)
+            }
 
             val hasMultiple = items.size > 1
             if (hasMultiple) {
-                views.setViewVisibility(R.id.tvQrSingleOwner, View.GONE)
-                views.setViewVisibility(R.id.flQrSingleHint, View.GONE)
+                if (mode != QrWidgetLayoutMode.TINY_1X1) {
+                    views.setViewVisibility(R.id.tvQrSingleOwner, View.GONE)
+                    views.setViewVisibility(R.id.tvQrIndex, View.VISIBLE)
+                    views.setTextViewText(R.id.tvQrIndex, "${currentIdx + 1} / ${items.size}")
+                    views.setTextColor(R.id.tvQrIndex, theme.primaryColor)
+                }
+                if (mode == QrWidgetLayoutMode.REGULAR) {
+                    views.setViewVisibility(R.id.flQrSingleHint, View.GONE)
+                }
                 views.setViewVisibility(R.id.llQrMultiControls, View.VISIBLE)
-                views.setViewVisibility(R.id.tvQrIndex, View.VISIBLE)
 
-                views.setTextViewText(R.id.tvQrIndex, "${currentIdx + 1} / ${items.size}")
-                views.setTextColor(R.id.tvQrIndex, theme.primaryColor)
                 views.setInt(R.id.btnQrPrev, "setColorFilter", theme.primaryColor)
                 views.setInt(R.id.btnQrNext, "setColorFilter", theme.primaryColor)
 
@@ -288,19 +358,32 @@ class BankQrWidgetProvider : AppWidgetProvider() {
                     )
                 )
 
-                // Clickable compact strip of bank logo dots
+                // Clickable compact strip of bank logo dots centered around active item
                 views.removeAllViews(R.id.llBankLogoStrip)
-                val visibleItems = items.take(MAX_LOGO_BADGES)
-                visibleItems.forEach { item ->
-                    val logoView = RemoteViews(context.packageName, R.layout.widget_bank_qr_logo)
+                val maxBadges = if (mode == QrWidgetLayoutMode.TINY_1X1) MAX_LOGO_BADGES_1X1 else MAX_LOGO_BADGES
+                val logoLayoutRes = when (mode) {
+                    QrWidgetLayoutMode.TINY_1X1 -> R.layout.widget_bank_qr_logo_small
+                    QrWidgetLayoutMode.COMPACT_4X1 -> R.layout.widget_bank_qr_logo_compact
+                    QrWidgetLayoutMode.REGULAR -> R.layout.widget_bank_qr_logo
+                }
+                val badgeSizePx = when (mode) {
+                    QrWidgetLayoutMode.TINY_1X1 -> 52
+                    QrWidgetLayoutMode.COMPACT_4X1 -> 64
+                    QrWidgetLayoutMode.REGULAR -> 76
+                }
+                val ringWidthPx = if (mode == QrWidgetLayoutMode.TINY_1X1) 4f else 5f
+                val visibleIndices = selectVisibleWindowIndices(items.size, currentIdx, maxBadges)
+                visibleIndices.forEach { idx ->
+                    val item = items[idx]
+                    val logoView = RemoteViews(context.packageName, logoLayoutRes)
                     val isSelected = item.id == activeItem.id
                     val badgeBmp = BankLogoResolver.renderSquareLogoBitmap(
                         context = context,
                         item = item,
-                        sizePx = 76,
+                        sizePx = badgeSizePx,
                         fallbackColor = theme.primaryColor,
                         ringColor = if (isSelected) theme.primaryColor else null,
-                        ringWidthPx = 5f,
+                        ringWidthPx = ringWidthPx,
                         alpha = if (isSelected) 255 else 190
                     )
                     logoView.setImageViewBitmap(R.id.ivBankLogoDot, badgeBmp)
@@ -323,19 +406,23 @@ class BankQrWidgetProvider : AppWidgetProvider() {
                 }
             } else {
                 views.setViewVisibility(R.id.llQrMultiControls, View.GONE)
-                views.setViewVisibility(R.id.tvQrIndex, View.GONE)
-                if (activeItem.accountName.isNotBlank()) {
-                    views.setViewVisibility(R.id.tvQrSingleOwner, View.VISIBLE)
-                    views.setTextViewText(R.id.tvQrSingleOwner, activeItem.accountName)
-                    views.setTextColor(R.id.tvQrSingleOwner, primaryText)
-                } else {
-                    views.setViewVisibility(R.id.tvQrSingleOwner, View.GONE)
+                if (mode != QrWidgetLayoutMode.TINY_1X1) {
+                    views.setViewVisibility(R.id.tvQrIndex, View.GONE)
+                    if (activeItem.accountName.isNotBlank()) {
+                        views.setViewVisibility(R.id.tvQrSingleOwner, View.VISIBLE)
+                        views.setTextViewText(R.id.tvQrSingleOwner, activeItem.accountName)
+                        views.setTextColor(R.id.tvQrSingleOwner, primaryText)
+                    } else {
+                        views.setViewVisibility(R.id.tvQrSingleOwner, View.GONE)
+                    }
                 }
-                views.setViewVisibility(R.id.flQrSingleHint, View.VISIBLE)
-                views.setImageViewResource(R.id.ivQrSingleHintBg, R.drawable.bg_widget_badge)
-                views.setInt(R.id.ivQrSingleHintBg, "setColorFilter", ColorUtils.setAlphaComponent(theme.primarySoftColor, 255))
-                views.setTextColor(R.id.tvQrSingleHint, theme.primaryColor)
-                views.setOnClickPendingIntent(R.id.flQrSingleHint, popupPi)
+                if (mode == QrWidgetLayoutMode.REGULAR) {
+                    views.setViewVisibility(R.id.flQrSingleHint, View.VISIBLE)
+                    views.setImageViewResource(R.id.ivQrSingleHintBg, R.drawable.bg_widget_badge)
+                    views.setInt(R.id.ivQrSingleHintBg, "setColorFilter", ColorUtils.setAlphaComponent(theme.primarySoftColor, 255))
+                    views.setTextColor(R.id.tvQrSingleHint, theme.primaryColor)
+                    views.setOnClickPendingIntent(R.id.flQrSingleHint, popupPi)
+                }
             }
 
             return views
