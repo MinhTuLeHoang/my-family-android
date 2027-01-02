@@ -8,8 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.net.Uri
-import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
@@ -88,7 +86,7 @@ class BankQrWidgetProvider : AppWidgetProvider() {
         const val EXTRA_QR_ID = "extra_qr_id"
 
         private const val MAX_LOGO_BADGES = 5
-        internal val DEFAULT_STYLE = SimpleWidgetStyle(
+        private val DEFAULT_STYLE = SimpleWidgetStyle(
             themeMode = com.minhtu.myfamily.calendar.widget.WidgetThemeMode.LIGHT,
             bgOpacityPercent = 97
         )
@@ -120,8 +118,6 @@ class BankQrWidgetProvider : AppWidgetProvider() {
         ) {
             val views = buildRemoteViews(context, appWidgetId)
             appWidgetManager.updateAppWidget(appWidgetId, views)
-            @Suppress("DEPRECATION")
-            appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.stackQrCards)
         }
 
         private fun resolveCurrentIndex(
@@ -166,7 +162,6 @@ class BankQrWidgetProvider : AppWidgetProvider() {
             if (items.isEmpty()) {
                 views.setViewVisibility(R.id.llQrWidgetEmpty, View.VISIBLE)
                 views.setViewVisibility(R.id.llQrWidgetContent, View.GONE)
-                views.setViewVisibility(R.id.llQrWidgetSwipeContainer, View.GONE)
                 views.setInt(R.id.ivQrWidgetEmptyIcon, "setColorFilter", theme.primaryColor)
                 views.setTextColor(R.id.tvQrWidgetEmptyTitle, primaryText)
                 views.setTextColor(R.id.tvQrWidgetEmptyHint, secondaryText)
@@ -184,105 +179,11 @@ class BankQrWidgetProvider : AppWidgetProvider() {
                 return views
             }
 
+            views.setViewVisibility(R.id.llQrWidgetEmpty, View.GONE)
+            views.setViewVisibility(R.id.llQrWidgetContent, View.VISIBLE)
+
             val currentIdx = resolveCurrentIndex(context, appWidgetId, items)
             val activeItem = items[currentIdx]
-
-            // Use real vertical swipeable StackView on home screen when there are 2+ QRs.
-            // (Settings live preview uses static layout because RemoteViewsService isn't bound there.)
-            if (items.size > 1 && styleOverride == null) {
-                views.setViewVisibility(R.id.llQrWidgetEmpty, View.GONE)
-                views.setViewVisibility(R.id.llQrWidgetContent, View.GONE)
-                views.setViewVisibility(R.id.llQrWidgetSwipeContainer, View.VISIBLE)
-
-                val serviceIntent = Intent(context, BankQrStackWidgetService::class.java).apply {
-                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                    data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
-                }
-                @Suppress("DEPRECATION")
-                views.setRemoteAdapter(R.id.stackQrCards, serviceIntent)
-
-                val popupTemplateIntent = Intent(context, BankQrPopupActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                }
-                val templateFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
-                } else {
-                    PendingIntent.FLAG_UPDATE_CURRENT
-                }
-                val popupTemplatePi = PendingIntent.getActivity(
-                    context,
-                    ("qr_stack_popup_$appWidgetId").hashCode(),
-                    popupTemplateIntent,
-                    templateFlags
-                )
-                views.setPendingIntentTemplate(R.id.stackQrCards, popupTemplatePi)
-
-                views.setInt(R.id.btnStackPrev, "setColorFilter", theme.primaryColor)
-                views.setInt(R.id.btnStackNext, "setColorFilter", theme.primaryColor)
-
-                val prevIntent = Intent(context, BankQrWidgetProvider::class.java).apply {
-                    action = ACTION_PREV_QR
-                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                }
-                val nextIntent = Intent(context, BankQrWidgetProvider::class.java).apply {
-                    action = ACTION_NEXT_QR
-                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                }
-                views.setOnClickPendingIntent(
-                    R.id.btnStackPrev,
-                    PendingIntent.getBroadcast(
-                        context,
-                        ("qr_prev_$appWidgetId").hashCode(),
-                        prevIntent,
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                    )
-                )
-                views.setOnClickPendingIntent(
-                    R.id.btnStackNext,
-                    PendingIntent.getBroadcast(
-                        context,
-                        ("qr_next_$appWidgetId").hashCode(),
-                        nextIntent,
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                    )
-                )
-
-                views.removeAllViews(R.id.llStackLogoStrip)
-                items.take(MAX_LOGO_BADGES).forEach { item ->
-                    val logoView = RemoteViews(context.packageName, R.layout.widget_bank_qr_logo)
-                    val isSelected = item.id == activeItem.id
-                    val badgeBmp = BankLogoResolver.renderSquareLogoBitmap(
-                        context = context,
-                        item = item,
-                        sizePx = 76,
-                        fallbackColor = theme.primaryColor,
-                        ringColor = if (isSelected) theme.primaryColor else null,
-                        ringWidthPx = 5f,
-                        alpha = if (isSelected) 255 else 190
-                    )
-                    logoView.setImageViewBitmap(R.id.ivBankLogoDot, badgeBmp)
-                    val selectIntent = Intent(context, BankQrWidgetProvider::class.java).apply {
-                        action = ACTION_SELECT_QR
-                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                        putExtra(EXTRA_QR_ID, item.id)
-                    }
-                    logoView.setOnClickPendingIntent(
-                        R.id.ivBankLogoDot,
-                        PendingIntent.getBroadcast(
-                            context,
-                            ("qr_sel_${appWidgetId}_${item.id}").hashCode(),
-                            selectIntent,
-                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                        )
-                    )
-                    views.addView(R.id.llStackLogoStrip, logoView)
-                }
-                return views
-            }
-
-            views.setViewVisibility(R.id.llQrWidgetEmpty, View.GONE)
-            views.setViewVisibility(R.id.llQrWidgetSwipeContainer, View.GONE)
-            views.setViewVisibility(R.id.llQrWidgetContent, View.VISIBLE)
 
             // Active 1:1 bank/e-wallet logo (overrides to ZaloPay/MoMo when label matches)
             val activeLogoBmp = BankLogoResolver.renderSquareLogoBitmap(
