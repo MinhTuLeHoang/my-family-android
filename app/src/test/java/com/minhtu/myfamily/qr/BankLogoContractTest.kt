@@ -3,8 +3,9 @@ package com.minhtu.myfamily.qr
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.DataInputStream
 import java.io.File
-import javax.imageio.ImageIO
 import javax.xml.parsers.DocumentBuilderFactory
 
 class BankLogoContractTest {
@@ -55,12 +56,13 @@ class BankLogoContractTest {
                 assertEquals("${file.name} width ($width) phải bằng height ($height)", width, height)
                 assertEquals("${file.name} viewportWidth ($vpW) phải bằng viewportHeight ($vpH)", vpW, vpH)
             } else {
-                val image = ImageIO.read(file)
-                assertTrue("${file.name} không đọc được ảnh PNG", image != null)
+                val dimensions = readPngDimensions(file)
+                assertTrue("${file.name} không đọc được ảnh PNG", dimensions != null)
+                val (width, height) = dimensions!!
                 assertEquals(
-                    "${file.name} width (${image.width}) phải bằng height (${image.height})",
-                    image.width,
-                    image.height
+                    "${file.name} width ($width) phải bằng height ($height)",
+                    width,
+                    height
                 )
             }
         }
@@ -79,6 +81,32 @@ class BankLogoContractTest {
         assertTrue(content.contains("KEY_MOMO"))
         assertTrue(content.contains("R.drawable.logo_wallet_zalopay"))
         assertTrue(content.contains("R.drawable.logo_wallet_momo"))
+    }
+
+    private fun readPngDimensions(file: File): Pair<Int, Int>? {
+        val bytes = file.inputStream().use { input ->
+            val buf = ByteArray(24)
+            var offset = 0
+            while (offset < buf.size) {
+                val read = input.read(buf, offset, buf.size - offset)
+                if (read <= 0) return null
+                offset += read
+            }
+            buf
+        }
+        val pngSignature = byteArrayOf(
+            0x89.toByte(), 0x50, 0x4E, 0x47,
+            0x0D, 0x0A, 0x1A, 0x0A
+        )
+        for (i in pngSignature.indices) {
+            if (bytes[i] != pngSignature[i]) return null
+        }
+        val chunkType = String(bytes, 12, 4, Charsets.US_ASCII)
+        if (chunkType != "IHDR") return null
+        val dis = DataInputStream(ByteArrayInputStream(bytes, 16, 8))
+        val width = dis.readInt()
+        val height = dis.readInt()
+        return if (width > 0 && height > 0) width to height else null
     }
 
     private fun resolveProjectFile(vararg candidates: String): File {
