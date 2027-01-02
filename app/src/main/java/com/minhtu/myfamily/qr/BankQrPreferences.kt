@@ -29,4 +29,11 @@ object BankQrPreferences {
             .remove("$KEY_SELECTED_PREFIX$appWidgetId")
             .apply()
     }
+
+    fun clearAllWidgets(context: Context) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .apply()
+    }
 }

@@ -106,13 +106,25 @@ class BankQrListActivity : AppCompatActivity() {
             onTapQr = { showEnlargedQrDialog(it) },
             onSetDefault = { item ->
                 db.setDefault(item.id)
-                BankQrWidgetProvider.refreshAll(this)
+                BankQrWidgetProvider.resetToDefaultAndRefreshAll(this)
                 refreshList()
                 Toast.makeText(
                     this,
-                    "Đã đặt ${item.bankName.ifBlank { "mã QR" }} làm mặc định.",
+                    "Đã đặt ${item.label.ifBlank { item.bankName.ifBlank { "mã QR" } }} làm mặc định.",
                     Toast.LENGTH_SHORT
                 ).show()
+            },
+            onMoveUp = { item ->
+                if (db.moveItem(item.id, moveUp = true)) {
+                    BankQrWidgetProvider.refreshAll(this)
+                    refreshList()
+                }
+            },
+            onMoveDown = { item ->
+                if (db.moveItem(item.id, moveUp = false)) {
+                    BankQrWidgetProvider.refreshAll(this)
+                    refreshList()
+                }
             },
             onEdit = { item -> showSaveQrDialog(existing = item, decodedPayload = item.payload) },
             onDelete = { item -> confirmDelete(item) }
@@ -440,7 +452,11 @@ class BankQrListActivity : AppCompatActivity() {
                     createdAtMillis = existing?.createdAtMillis ?: System.currentTimeMillis()
                 )
                 db.upsert(item)
-                BankQrWidgetProvider.refreshAll(ctx)
+                if (item.isDefault) {
+                    BankQrWidgetProvider.resetToDefaultAndRefreshAll(ctx)
+                } else {
+                    BankQrWidgetProvider.refreshAll(ctx)
+                }
                 refreshList()
                 sheet.dismiss()
                 Toast.makeText(
