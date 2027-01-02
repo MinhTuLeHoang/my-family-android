@@ -11,4 +11,6 @@
     android:targetCellWidth="3"
     android:targetCellHeight="2"
     android:updatePeriodMillis="1800000"
-    android:widgetCategory="keyguard|home_screen" />
+    android:configure="com.minhtu.myfamily.calendar.widget.CalendarLockScreenWidgetConfigActivity"
+    android:widgetCategory="keyguard|home_screen"
+    android:widgetFeatures="reconfigurable|configuration_optional" />

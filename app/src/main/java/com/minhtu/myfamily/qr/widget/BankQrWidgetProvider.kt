@@ -24,6 +24,8 @@ import com.minhtu.myfamily.qr.BankQrPreferences
 import com.minhtu.myfamily.qr.QrCodeHelper
 import com.minhtu.myfamily.theme.AppTheme
 import com.minhtu.myfamily.theme.ThemeManager
+import com.minhtu.myfamily.ui.widget.SimpleWidgetStyle
+import com.minhtu.myfamily.ui.widget.SimpleWidgetStylePrefs
 
 class BankQrWidgetProvider : AppWidgetProvider() {
 
@@ -40,6 +42,7 @@ class BankQrWidgetProvider : AppWidgetProvider() {
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         appWidgetIds.forEach { id ->
             BankQrPreferences.clearWidget(context, id)
+            SimpleWidgetStylePrefs.delete(context, STYLE_NAMESPACE, id)
         }
         super.onDeleted(context, appWidgetIds)
     }
@@ -79,12 +82,17 @@ class BankQrWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
+        const val STYLE_NAMESPACE = "bank_qr_widget"
         const val ACTION_PREV_QR = "com.minhtu.myfamily.qr.ACTION_PREV_QR"
         const val ACTION_NEXT_QR = "com.minhtu.myfamily.qr.ACTION_NEXT_QR"
         const val ACTION_SELECT_QR = "com.minhtu.myfamily.qr.ACTION_SELECT_QR"
         const val EXTRA_QR_ID = "extra_qr_id"
 
         private const val MAX_LOGO_BADGES = 5
+        private val DEFAULT_STYLE = SimpleWidgetStyle(
+            themeMode = com.minhtu.myfamily.calendar.widget.WidgetThemeMode.LIGHT,
+            bgOpacityPercent = 97
+        )
 
         fun refreshAll(context: Context) {
             val appContext = context.applicationContext
@@ -129,16 +137,29 @@ class BankQrWidgetProvider : AppWidgetProvider() {
             return if (defaultIdx >= 0) defaultIdx else 0
         }
 
-        private fun buildRemoteViews(context: Context, appWidgetId: Int): RemoteViews {
+        fun buildRemoteViews(
+            context: Context,
+            appWidgetId: Int,
+            styleOverride: SimpleWidgetStyle? = null
+        ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_bank_qr)
             val theme = ThemeManager.getActiveTheme(context)
+            val style = styleOverride ?: SimpleWidgetStylePrefs.get(
+                context = context,
+                namespace = STYLE_NAMESPACE,
+                appWidgetId = appWidgetId,
+                defaultStyle = DEFAULT_STYLE
+            )
+            val isDark = SimpleWidgetStylePrefs.resolveIsDark(context, style.themeMode)
+            val bgAlpha = ((style.bgOpacityPercent.coerceIn(0, 100) / 100f) * 255f).toInt()
+            val bgColor = if (isDark) Color.parseColor("#1B1920") else Color.WHITE
+            val primaryText = if (isDark) Color.parseColor("#F4F2F7") else ContextCompat.getColor(context, R.color.text_primary)
+            val secondaryText = if (isDark) Color.parseColor("#B9B1C4") else ContextCompat.getColor(context, R.color.text_secondary)
             val qrColors = QrCodeHelper.computeThemeQrColors(theme)
-            val primaryText = ContextCompat.getColor(context, R.color.text_primary)
-            val secondaryText = ContextCompat.getColor(context, R.color.text_secondary)
 
             views.setImageViewResource(R.id.ivQrWidgetBg, R.drawable.bg_widget_rounded)
-            views.setInt(R.id.ivQrWidgetBg, "setColorFilter", Color.WHITE)
-            views.setInt(R.id.ivQrWidgetBg, "setImageAlpha", 248)
+            views.setInt(R.id.ivQrWidgetBg, "setColorFilter", bgColor)
+            views.setInt(R.id.ivQrWidgetBg, "setImageAlpha", bgAlpha)
 
             val items = BankQrDbHelper.getInstance(context).getAll()
             if (items.isEmpty()) {
