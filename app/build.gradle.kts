@@ -11,8 +11,8 @@ android {
         applicationId = "com.minhtu.mysisterapp"
         minSdk = 26
         targetSdk = 34
-        versionCode = 58
-        versionName = "1.13.11"
+        versionCode = 60
+        versionName = "1.13.13"
 
         ndk {
             abiFilters += "arm64-v8a"
