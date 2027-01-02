@@ -61,6 +61,9 @@ jobs:
             echo "::notice::KEYSTORE_BASE64 secret not set — building debug APK."
           fi
 
+      - name: Run Unit Tests
+        run: ./gradlew testDebugUnitTest --no-daemon
+
       - name: Build APK
         env:
           KEYSTORE_PATH: release.keystore
