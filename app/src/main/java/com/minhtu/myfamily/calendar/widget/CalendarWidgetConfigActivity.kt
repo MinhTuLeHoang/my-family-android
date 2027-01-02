@@ -177,7 +177,8 @@ class CalendarWidgetConfigActivity : AppCompatActivity() {
             today.month,
             today.year
         )
-        val allEvents = com.minhtu.myfamily.calendar.CalendarEventDbHelper.getInstance(this).getAllEvents()
+        val realEvents = com.minhtu.myfamily.calendar.CalendarEventDbHelper.getInstance(this).getAllEvents()
+        val allEvents = if (realEvents.isEmpty()) buildPreviewSampleEvents(today) else realEvents
 
         flWidgetPreviewHost.removeAllViews()
         val preview = layoutInflater.inflate(R.layout.widget_calendar, flWidgetPreviewHost, false)
@@ -397,5 +398,43 @@ class CalendarWidgetConfigActivity : AppCompatActivity() {
             button.strokeColor = ColorStateList.valueOf(activeTheme.borderColor)
         }
         button.cornerRadius = DesignSystem.dp(this, 12f)
+    }
+
+    /**
+     * Generates 2 in-memory sample events (1 Lunar, 1 Solar) strictly for the widget
+     * configuration preview so users can see DOT vs UNDERLINE markers even with an empty DB.
+     */
+    private fun buildPreviewSampleEvents(today: com.minhtu.myfamily.calendar.SolarDate): List<com.minhtu.myfamily.calendar.CalendarEvent> {
+        val daysInMonth = com.minhtu.myfamily.calendar.VietnameseLunarCalendar.getSolarMonthDays(today.month, today.year)
+        val lunarSampleDay = if (today.day + 2 <= daysInMonth) today.day + 2 else (today.day - 2).coerceAtLeast(1)
+        val solarSampleDay = if (today.day + 5 <= daysInMonth) today.day + 5 else (today.day - 5).coerceAtLeast(1)
+
+        val lunarDate = com.minhtu.myfamily.calendar.VietnameseLunarCalendar.solarToLunar(
+            lunarSampleDay,
+            today.month,
+            today.year
+        )
+        return listOf(
+            com.minhtu.myfamily.calendar.CalendarEvent(
+                id = "preview_sample_lunar",
+                title = "Sự kiện âm lịch (mẫu)",
+                calendarType = com.minhtu.myfamily.calendar.CalendarType.LUNAR,
+                day = lunarDate.day,
+                month = lunarDate.month,
+                year = lunarDate.year,
+                isLeapMonth = lunarDate.isLeapMonth,
+                repeatType = com.minhtu.myfamily.calendar.RepeatType.YEARLY
+            ),
+            com.minhtu.myfamily.calendar.CalendarEvent(
+                id = "preview_sample_solar",
+                title = "Sự kiện dương lịch (mẫu)",
+                calendarType = com.minhtu.myfamily.calendar.CalendarType.SOLAR,
+                day = solarSampleDay,
+                month = today.month,
+                year = today.year,
+                isLeapMonth = false,
+                repeatType = com.minhtu.myfamily.calendar.RepeatType.YEARLY
+            )
+        )
     }
 }
