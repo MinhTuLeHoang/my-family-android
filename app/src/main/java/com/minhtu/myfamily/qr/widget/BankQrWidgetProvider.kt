@@ -103,10 +103,9 @@ class BankQrWidgetProvider : AppWidgetProvider() {
         const val EXTRA_QR_ID = "extra_qr_id"
 
         private const val MAX_LOGO_BADGES = 5
-        private const val MAX_LOGO_BADGES_1X1 = 3
         private const val DEFAULT_WIDTH_DP = 320
         private const val DEFAULT_HEIGHT_DP = 80
-        private const val TINY_MAX_WIDTH_DP = 150
+        private const val TINY_MAX_WIDTH_DP = 230
         private const val COMPACT_MAX_HEIGHT_DP = 110
 
         private val DEFAULT_STYLE = SimpleWidgetStyle(
@@ -251,16 +250,31 @@ class BankQrWidgetProvider : AppWidgetProvider() {
             views.setImageViewResource(R.id.ivQrCodeBg, R.drawable.bg_widget_item)
             views.setInt(R.id.ivQrCodeBg, "setColorFilter", ColorUtils.setAlphaComponent(qrColors.bgColor, 255))
 
-            // Render crisp high-contrast theme-synced QR bitmap (RGB_565 keeps IPC ~156KB)
-            val qrSizePx = if (mode == QrWidgetLayoutMode.TINY_1X1) 240 else 280
+            // Render crisp high-contrast theme-synced QR with transparent background so
+            // the rounded bg_widget_item frame never gets covered by sharp bitmap corners.
+            val centerLogoBmp = if (mode == QrWidgetLayoutMode.TINY_1X1) {
+                BankLogoResolver.renderSquareLogoBitmap(
+                    context = context,
+                    item = activeItem,
+                    sizePx = 72,
+                    fallbackColor = theme.primaryColor,
+                    ringColor = null,
+                    alpha = 255
+                )
+            } else {
+                null
+            }
+            val qrSizePx = 220
             runCatching {
                 QrCodeHelper.renderQrBitmap(
                     payload = activeItem.payload,
                     sizePx = qrSizePx,
                     fgColor = qrColors.fgColor,
-                    bgColor = qrColors.bgColor,
-                    marginModules = 2,
-                    config = Bitmap.Config.RGB_565
+                    bgColor = Color.TRANSPARENT,
+                    marginModules = 1,
+                    config = Bitmap.Config.ARGB_8888,
+                    centerLogo = centerLogoBmp,
+                    plateColor = Color.WHITE
                 )
             }.onSuccess { bmp ->
                 views.setImageViewBitmap(R.id.ivQrWidgetCode, bmp)
@@ -358,51 +372,47 @@ class BankQrWidgetProvider : AppWidgetProvider() {
                     )
                 )
 
-                // Clickable compact strip of bank logo dots centered around active item
-                views.removeAllViews(R.id.llBankLogoStrip)
-                val maxBadges = if (mode == QrWidgetLayoutMode.TINY_1X1) MAX_LOGO_BADGES_1X1 else MAX_LOGO_BADGES
-                val logoLayoutRes = when (mode) {
-                    QrWidgetLayoutMode.TINY_1X1 -> R.layout.widget_bank_qr_logo_small
-                    QrWidgetLayoutMode.COMPACT_4X1 -> R.layout.widget_bank_qr_logo_compact
-                    QrWidgetLayoutMode.REGULAR -> R.layout.widget_bank_qr_logo
-                }
-                val badgeSizePx = when (mode) {
-                    QrWidgetLayoutMode.TINY_1X1 -> 52
-                    QrWidgetLayoutMode.COMPACT_4X1 -> 64
-                    QrWidgetLayoutMode.REGULAR -> 76
-                }
-                val ringWidthPx = if (mode == QrWidgetLayoutMode.TINY_1X1) 4f else 5f
-                val visibleIndices = selectVisibleWindowIndices(items.size, currentIdx, maxBadges)
-                visibleIndices.forEach { idx ->
-                    val item = items[idx]
-                    val logoView = RemoteViews(context.packageName, logoLayoutRes)
-                    val isSelected = item.id == activeItem.id
-                    val badgeBmp = BankLogoResolver.renderSquareLogoBitmap(
-                        context = context,
-                        item = item,
-                        sizePx = badgeSizePx,
-                        fallbackColor = theme.primaryColor,
-                        ringColor = if (isSelected) theme.primaryColor else null,
-                        ringWidthPx = ringWidthPx,
-                        alpha = if (isSelected) 255 else 190
-                    )
-                    logoView.setImageViewBitmap(R.id.ivBankLogoDot, badgeBmp)
-
-                    val selectIntent = Intent(context, BankQrWidgetProvider::class.java).apply {
-                        action = ACTION_SELECT_QR
-                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                        putExtra(EXTRA_QR_ID, item.id)
+                if (mode != QrWidgetLayoutMode.TINY_1X1) {
+                    // Clickable compact strip of bank logo dots centered around active item
+                    views.removeAllViews(R.id.llBankLogoStrip)
+                    val logoLayoutRes = if (mode == QrWidgetLayoutMode.COMPACT_4X1) {
+                        R.layout.widget_bank_qr_logo_compact
+                    } else {
+                        R.layout.widget_bank_qr_logo
                     }
-                    logoView.setOnClickPendingIntent(
-                        R.id.ivBankLogoDot,
-                        PendingIntent.getBroadcast(
-                            context,
-                            ("qr_sel_${appWidgetId}_${item.id}").hashCode(),
-                            selectIntent,
-                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    val badgeSizePx = if (mode == QrWidgetLayoutMode.COMPACT_4X1) 64 else 76
+                    val visibleIndices = selectVisibleWindowIndices(items.size, currentIdx, MAX_LOGO_BADGES)
+                    visibleIndices.forEach { idx ->
+                        val item = items[idx]
+                        val logoView = RemoteViews(context.packageName, logoLayoutRes)
+                        val isSelected = item.id == activeItem.id
+                        val badgeBmp = BankLogoResolver.renderSquareLogoBitmap(
+                            context = context,
+                            item = item,
+                            sizePx = badgeSizePx,
+                            fallbackColor = theme.primaryColor,
+                            ringColor = if (isSelected) theme.primaryColor else null,
+                            ringWidthPx = 5f,
+                            alpha = if (isSelected) 255 else 190
                         )
-                    )
-                    views.addView(R.id.llBankLogoStrip, logoView)
+                        logoView.setImageViewBitmap(R.id.ivBankLogoDot, badgeBmp)
+
+                        val selectIntent = Intent(context, BankQrWidgetProvider::class.java).apply {
+                            action = ACTION_SELECT_QR
+                            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                            putExtra(EXTRA_QR_ID, item.id)
+                        }
+                        logoView.setOnClickPendingIntent(
+                            R.id.ivBankLogoDot,
+                            PendingIntent.getBroadcast(
+                                context,
+                                ("qr_sel_${appWidgetId}_${item.id}").hashCode(),
+                                selectIntent,
+                                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                            )
+                        )
+                        views.addView(R.id.llBankLogoStrip, logoView)
+                    }
                 }
             } else {
                 views.setViewVisibility(R.id.llQrMultiControls, View.GONE)

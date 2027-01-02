@@ -6,6 +6,8 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ImageDecoder
+import android.graphics.Paint
+import android.graphics.RectF
 import android.net.Uri
 import android.os.Build
 import android.util.Log
@@ -202,11 +204,23 @@ object QrCodeHelper {
         fgColor: Int,
         bgColor: Int,
         marginModules: Int = 2,
-        config: Bitmap.Config = Bitmap.Config.ARGB_8888
+        config: Bitmap.Config = Bitmap.Config.ARGB_8888,
+        centerLogo: Bitmap? = null,
+        plateColor: Int = Color.WHITE
     ): Bitmap {
+        val errorCorrection = if (centerLogo != null) {
+            ErrorCorrectionLevel.H
+        } else {
+            ErrorCorrectionLevel.M
+        }
+        val effectiveConfig = if (centerLogo != null || Color.alpha(bgColor) < 255) {
+            Bitmap.Config.ARGB_8888
+        } else {
+            config
+        }
         val hints = EnumMap<com.google.zxing.EncodeHintType, Any>(com.google.zxing.EncodeHintType::class.java).apply {
             put(com.google.zxing.EncodeHintType.CHARACTER_SET, "UTF-8")
-            put(com.google.zxing.EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M)
+            put(com.google.zxing.EncodeHintType.ERROR_CORRECTION, errorCorrection)
             put(com.google.zxing.EncodeHintType.MARGIN, marginModules)
         }
         val matrix = QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, sizePx, sizePx, hints)
@@ -219,9 +233,41 @@ object QrCodeHelper {
                 pixels[offset + x] = if (matrix.get(x, y)) fgColor else bgColor
             }
         }
-        return Bitmap.createBitmap(width, height, config).apply {
+        val bitmap = Bitmap.createBitmap(width, height, effectiveConfig).apply {
             setPixels(pixels, 0, width, 0, 0, width, height)
         }
+        if (centerLogo != null) {
+            val canvas = Canvas(bitmap)
+            val plateSize = minOf(width, height) * 0.25f
+            val left = (width - plateSize) / 2f
+            val top = (height - plateSize) / 2f
+            val plateRect = RectF(left, top, left + plateSize, top + plateSize)
+            val cornerRadius = plateSize * 0.26f
+
+            val platePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = plateColor
+                style = Paint.Style.FILL
+            }
+            canvas.drawRoundRect(plateRect, cornerRadius, cornerRadius, platePaint)
+
+            val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = ColorUtils.setAlphaComponent(fgColor, 40)
+                style = Paint.Style.STROKE
+                strokeWidth = (plateSize * 0.04f).coerceAtLeast(1.5f)
+            }
+            canvas.drawRoundRect(plateRect, cornerRadius, cornerRadius, strokePaint)
+
+            val logoPad = plateSize * 0.11f
+            val logoRect = RectF(
+                plateRect.left + logoPad,
+                plateRect.top + logoPad,
+                plateRect.right - logoPad,
+                plateRect.bottom - logoPad
+            )
+            val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            canvas.drawBitmap(centerLogo, null, logoRect, logoPaint)
+        }
+        return bitmap
     }
 
     private fun loadDecodedBitmap(context: Context, uri: Uri, maxDimension: Int): Bitmap? {

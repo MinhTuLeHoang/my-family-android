@@ -18,6 +18,9 @@ class BankQrWidgetLayoutTest {
     fun resolveLayoutModeClassifiesSizesCorrectly() {
         assertEquals(QrWidgetLayoutMode.TINY_1X1, BankQrWidgetProvider.resolveLayoutMode(70, 70))
         assertEquals(QrWidgetLayoutMode.TINY_1X1, BankQrWidgetProvider.resolveLayoutMode(110, 140))
+        // 2x2 widget also uses the compact QR + arrows layout
+        assertEquals(QrWidgetLayoutMode.TINY_1X1, BankQrWidgetProvider.resolveLayoutMode(165, 165))
+        assertEquals(QrWidgetLayoutMode.TINY_1X1, BankQrWidgetProvider.resolveLayoutMode(220, 220))
         assertEquals(QrWidgetLayoutMode.COMPACT_4X1, BankQrWidgetProvider.resolveLayoutMode(320, 70))
         assertEquals(QrWidgetLayoutMode.COMPACT_4X1, BankQrWidgetProvider.resolveLayoutMode(250, 96))
         assertEquals(QrWidgetLayoutMode.REGULAR, BankQrWidgetProvider.resolveLayoutMode(320, 140))
@@ -57,7 +60,7 @@ class BankQrWidgetLayoutTest {
     }
 
     @Test
-    fun layout1x1ContainsOnlyQrAndLogoStripWithArrows() {
+    fun layout1x1ContainsOnlyQrAndArrowsWithoutLogoStripOrText() {
         val layoutFile = resolveProjectFile(
             "app/src/main/res/layout/widget_bank_qr_1x1.xml",
             "src/main/res/layout/widget_bank_qr_1x1.xml"
@@ -67,8 +70,8 @@ class BankQrWidgetLayoutTest {
         assertTrue(content.contains("flQrCodeBox"))
         assertTrue(content.contains("ivQrWidgetCode"))
         assertTrue(content.contains("btnQrPrev"))
-        assertTrue(content.contains("llBankLogoStrip"))
         assertTrue(content.contains("btnQrNext"))
+        assertFalse(content.contains("llBankLogoStrip"))
         assertFalse(content.contains("tvQrWidgetBankName"))
         assertFalse(content.contains("tvQrWidgetAccount"))
         assertFalse(content.contains("tvQrIndex"))
