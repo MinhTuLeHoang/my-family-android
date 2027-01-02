@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <!-- Cho phép liệt kê các ứng dụng đã cài để người dùng chọn app ngân hàng cần đọc thông báo -->
     <queries>
@@ -80,6 +83,15 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <service
+            android:name=".calendar.CalendarUnlockPopupService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Lắng nghe mở khóa điện thoại để hiện cửa sổ nhắc lịch gia đình khi người dùng chủ động bật tính năng nhắc nhở nổi." />
+        </service>
 
         <activity
             android:name=".calendar.widget.CalendarWidgetConfigActivity"
