@@ -13,14 +13,14 @@
         android:scaleType="fitXY"
         android:src="@drawable/bg_widget_rounded" />
 
-    <!-- Trạng thái trống cho kích thước 1x1 -->
+    <!-- Trạng thái trống cho kích thước 1x1 / 2x2 -->
     <LinearLayout
         android:id="@+id/llQrWidgetEmpty"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="6dp"
+        android:padding="8dp"
         android:visibility="gone">
 
         <ImageView
@@ -31,14 +31,17 @@
             android:src="@drawable/ic_qr_code" />
     </LinearLayout>
 
-    <!-- Nội dung chính 1x1: Mã QR phía trên, danh sách logo ngân hàng với mũi tên 2 bên phía dưới -->
+    <!-- Nội dung chính 1x1 / 2x2: Mã QR có logo ở giữa, phía dưới chỉ để 2 mũi tên -->
     <LinearLayout
         android:id="@+id/llQrWidgetContent"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:gravity="center_horizontal"
         android:orientation="vertical"
-        android:padding="4dp">
+        android:paddingStart="6dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="6dp"
+        android:paddingBottom="5dp">
 
         <FrameLayout
             android:id="@+id/flQrCodeBox"
@@ -60,44 +63,37 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:contentDescription="Mã QR nhận tiền"
-                android:padding="2dp"
+                android:padding="4dp"
                 android:scaleType="fitCenter" />
         </FrameLayout>
 
         <LinearLayout
             android:id="@+id/llQrMultiControls"
             android:layout_width="match_parent"
-            android:layout_height="19dp"
+            android:layout_height="20dp"
             android:layout_marginTop="2dp"
-            android:gravity="center_vertical"
+            android:gravity="center"
             android:orientation="horizontal"
             android:visibility="gone">
 
             <ImageButton
                 android:id="@+id/btnQrPrev"
-                android:layout_width="15dp"
-                android:layout_height="15dp"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
                 android:background="@null"
                 android:contentDescription="Mã QR trước"
-                android:padding="0dp"
+                android:padding="1dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_chevron_left" />
 
-            <LinearLayout
-                android:id="@+id/llBankLogoStrip"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:orientation="horizontal" />
-
             <ImageButton
                 android:id="@+id/btnQrNext"
-                android:layout_width="15dp"
-                android:layout_height="15dp"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_marginStart="20dp"
                 android:background="@null"
                 android:contentDescription="Mã QR sau"
-                android:padding="0dp"
+                android:padding="1dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_chevron_right" />
         </LinearLayout>
