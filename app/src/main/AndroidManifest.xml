@@ -101,6 +101,14 @@
                 android:resource="@xml/calendar_widget_info" />
         </receiver>
 
+        <activity
+            android:name=".calendar.widget.CalendarLockScreenWidgetConfigActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <receiver
             android:name=".calendar.widget.CalendarLockScreenWidgetProvider"
             android:exported="true"
@@ -126,6 +134,14 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@style/Theme.MyFamily.QrPopup" />
+
+        <activity
+            android:name=".qr.widget.BankQrWidgetConfigActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
 
         <receiver
             android:name=".qr.widget.BankQrWidgetProvider"
