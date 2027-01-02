@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import javax.imageio.ImageIO
 import javax.xml.parsers.DocumentBuilderFactory
 
 class BankLogoContractTest {
@@ -14,36 +15,54 @@ class BankLogoContractTest {
 
     @Test
     fun allBankAndWalletLogosMustBeSquare1x1() {
-        val drawableDir = resolveProjectFile("app/src/main/res/drawable", "src/main/res/drawable")
-        assertTrue("Không tìm thấy thư mục drawable: ${drawableDir.absolutePath}", drawableDir.isDirectory)
+        val resDir = resolveProjectFile("app/src/main/res", "src/main/res")
+        assertTrue("Không tìm thấy thư mục res: ${resDir.absolutePath}", resDir.isDirectory)
 
-        val logoFiles = drawableDir.listFiles { file ->
-            file.isFile && (file.name.startsWith("logo_bank_") || file.name.startsWith("logo_wallet_")) &&
-                file.extension.equals("xml", ignoreCase = true)
-        }?.sortedBy { it.name }.orEmpty()
+        val drawableDirs = resDir.listFiles { file ->
+            file.isDirectory && file.name.startsWith("drawable")
+        }.orEmpty()
+
+        val logoFiles = drawableDirs.flatMap { dir ->
+            dir.listFiles { file ->
+                file.isFile &&
+                    (file.name.startsWith("logo_bank_") || file.name.startsWith("logo_wallet_")) &&
+                    (file.extension.equals("xml", ignoreCase = true) ||
+                        file.extension.equals("png", ignoreCase = true))
+            }.orEmpty().toList()
+        }.sortedBy { it.name }
 
         assertTrue("Phải có ít nhất logo zalopay, momo và các ngân hàng phổ biến", logoFiles.size >= 30)
 
-        val names = logoFiles.map { it.name }.toSet()
-        assertTrue("Thiếu logo_wallet_zalopay.xml", names.contains("logo_wallet_zalopay.xml"))
-        assertTrue("Thiếu logo_wallet_momo.xml", names.contains("logo_wallet_momo.xml"))
-        assertTrue("Thiếu logo_bank_bvb.xml", names.contains("logo_bank_bvb.xml"))
-        assertTrue("Thiếu logo_bank_tcb.xml", names.contains("logo_bank_tcb.xml"))
-        assertTrue("Thiếu logo_bank_vcb.xml", names.contains("logo_bank_vcb.xml"))
+        val baseNames = logoFiles.map { it.nameWithoutExtension }.toSet()
+        assertTrue("Thiếu logo_wallet_zalopay", baseNames.contains("logo_wallet_zalopay"))
+        assertTrue("Thiếu logo_wallet_momo", baseNames.contains("logo_wallet_momo"))
+        assertTrue("Thiếu logo_bank_bvb", baseNames.contains("logo_bank_bvb"))
+        assertTrue("Thiếu logo_bank_tcb", baseNames.contains("logo_bank_tcb"))
+        assertTrue("Thiếu logo_bank_vcb", baseNames.contains("logo_bank_vcb"))
 
         val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
         val builder = factory.newDocumentBuilder()
 
         for (file in logoFiles) {
-            val doc = builder.parse(file)
-            val root = doc.documentElement
-            assertEquals("${file.name} phải là vector", "vector", root.tagName)
-            val width = root.getAttributeNS(ANDROID_NS, "width")
-            val height = root.getAttributeNS(ANDROID_NS, "height")
-            val vpW = root.getAttributeNS(ANDROID_NS, "viewportWidth")
-            val vpH = root.getAttributeNS(ANDROID_NS, "viewportHeight")
-            assertEquals("${file.name} width ($width) phải bằng height ($height)", width, height)
-            assertEquals("${file.name} viewportWidth ($vpW) phải bằng viewportHeight ($vpH)", vpW, vpH)
+            if (file.extension.equals("xml", ignoreCase = true)) {
+                val doc = builder.parse(file)
+                val root = doc.documentElement
+                assertEquals("${file.name} phải là vector", "vector", root.tagName)
+                val width = root.getAttributeNS(ANDROID_NS, "width")
+                val height = root.getAttributeNS(ANDROID_NS, "height")
+                val vpW = root.getAttributeNS(ANDROID_NS, "viewportWidth")
+                val vpH = root.getAttributeNS(ANDROID_NS, "viewportHeight")
+                assertEquals("${file.name} width ($width) phải bằng height ($height)", width, height)
+                assertEquals("${file.name} viewportWidth ($vpW) phải bằng viewportHeight ($vpH)", vpW, vpH)
+            } else {
+                val image = ImageIO.read(file)
+                assertTrue("${file.name} không đọc được ảnh PNG", image != null)
+                assertEquals(
+                    "${file.name} width (${image.width}) phải bằng height (${image.height})",
+                    image.width,
+                    image.height
+                )
+            }
         }
     }
 
