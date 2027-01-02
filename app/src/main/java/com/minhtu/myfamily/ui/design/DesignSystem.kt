@@ -88,20 +88,57 @@ object DesignSystem {
         }
     }
 
-    fun styleTonalButton(button: MaterialButton, theme: AppTheme = ThemeManager.getActiveTheme(button.context)) {
+    /**
+     * Standardizes button sizing: never clips text via a fixed height; constrains
+     * text with [maxLines] + end ellipsis instead so large system font scales stay readable.
+     */
+    fun applyButtonTextRules(button: MaterialButton, maxLines: Int = 2) {
+        button.maxLines = maxLines
+        button.ellipsize = android.text.TextUtils.TruncateAt.END
+        val lp = button.layoutParams
+        if (lp != null && lp.height > 0) {
+            button.minHeight = lp.height
+            lp.height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            button.layoutParams = lp
+        }
+    }
+
+    fun stylePrimaryButton(
+        button: MaterialButton,
+        theme: AppTheme = ThemeManager.getActiveTheme(button.context),
+        maxLines: Int = 2
+    ) {
+        button.backgroundTintList = ColorStateList.valueOf(theme.primaryColor)
+        button.setTextColor(Color.WHITE)
+        button.iconTint = ColorStateList.valueOf(Color.WHITE)
+        button.cornerRadius = dp(button.context, 14f)
+        applyButtonTextRules(button, maxLines)
+    }
+
+    fun styleTonalButton(
+        button: MaterialButton,
+        theme: AppTheme = ThemeManager.getActiveTheme(button.context),
+        maxLines: Int = 2
+    ) {
         button.backgroundTintList = ColorStateList.valueOf(theme.primarySoftColor)
         button.setTextColor(theme.primaryColor)
         button.iconTint = ColorStateList.valueOf(theme.primaryColor)
         button.rippleColor = ColorStateList.valueOf(theme.primaryColor).withAlpha(32)
         button.cornerRadius = dp(button.context, 12f)
+        applyButtonTextRules(button, maxLines)
     }
 
-    fun styleOutlinedButton(button: MaterialButton, theme: AppTheme = ThemeManager.getActiveTheme(button.context)) {
+    fun styleOutlinedButton(
+        button: MaterialButton,
+        theme: AppTheme = ThemeManager.getActiveTheme(button.context),
+        maxLines: Int = 2
+    ) {
         button.strokeColor = ColorStateList.valueOf(theme.primaryColor)
         button.setTextColor(theme.primaryColor)
         button.iconTint = ColorStateList.valueOf(theme.primaryColor)
         button.rippleColor = ColorStateList.valueOf(theme.primaryColor).withAlpha(24)
         button.cornerRadius = dp(button.context, 14f)
+        applyButtonTextRules(button, maxLines)
     }
 
     fun styleTextInputLayout(
