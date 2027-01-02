@@ -1,5 +1,6 @@
 package com.minhtu.myfamily.qr
 
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
@@ -18,6 +19,8 @@ class BankQrAdapter(
     private val theme: AppTheme,
     private val onTapQr: (BankQrItem) -> Unit,
     private val onSetDefault: (BankQrItem) -> Unit,
+    private val onMoveUp: (BankQrItem) -> Unit,
+    private val onMoveDown: (BankQrItem) -> Unit,
     private val onEdit: (BankQrItem) -> Unit,
     private val onDelete: (BankQrItem) -> Unit
 ) : RecyclerView.Adapter<BankQrAdapter.QrViewHolder>() {
@@ -37,7 +40,19 @@ class BankQrAdapter(
     }
 
     override fun onBindViewHolder(holder: QrViewHolder, position: Int) {
-        holder.bind(items[position], theme, qrColors, onTapQr, onSetDefault, onEdit, onDelete)
+        holder.bind(
+            item = items[position],
+            canMoveUp = position > 0,
+            canMoveDown = position < items.lastIndex,
+            theme = theme,
+            qrColors = qrColors,
+            onTapQr = onTapQr,
+            onSetDefault = onSetDefault,
+            onMoveUp = onMoveUp,
+            onMoveDown = onMoveDown,
+            onEdit = onEdit,
+            onDelete = onDelete
+        )
     }
 
     override fun getItemCount(): Int = items.size
@@ -50,16 +65,22 @@ class BankQrAdapter(
         private val tvDefaultBadge: TextView = itemView.findViewById(R.id.tvDefaultBadge)
         private val tvAccountNumber: TextView = itemView.findViewById(R.id.tvAccountNumber)
         private val tvAccountSubtitle: TextView = itemView.findViewById(R.id.tvAccountSubtitle)
+        private val btnMoveUp: ImageButton = itemView.findViewById(R.id.btnMoveUp)
+        private val btnMoveDown: ImageButton = itemView.findViewById(R.id.btnMoveDown)
         private val btnSetDefault: MaterialButton = itemView.findViewById(R.id.btnSetDefault)
         private val btnEdit: MaterialButton = itemView.findViewById(R.id.btnEdit)
         private val btnDelete: ImageButton = itemView.findViewById(R.id.btnDelete)
 
         fun bind(
             item: BankQrItem,
+            canMoveUp: Boolean,
+            canMoveDown: Boolean,
             theme: AppTheme,
             qrColors: QrCodeHelper.QrColorPair,
             onTapQr: (BankQrItem) -> Unit,
             onSetDefault: (BankQrItem) -> Unit,
+            onMoveUp: (BankQrItem) -> Unit,
+            onMoveDown: (BankQrItem) -> Unit,
             onEdit: (BankQrItem) -> Unit,
             onDelete: (BankQrItem) -> Unit
         ) {
@@ -94,7 +115,9 @@ class BankQrAdapter(
                 setColor(badgeColor)
             }
 
-            tvBankName.text = item.bankName.ifBlank { item.label.ifBlank { "Mã QR nhận tiền" } }
+            // Label overrides bankName when provided
+            val hasCustomLabel = item.label.isNotBlank()
+            tvBankName.text = item.label.ifBlank { item.bankName.ifBlank { "Mã QR nhận tiền" } }
 
             if (item.isDefault) {
                 tvDefaultBadge.visibility = View.VISIBLE
@@ -110,17 +133,26 @@ class BankQrAdapter(
                 DesignSystem.styleTonalButton(btnSetDefault, theme)
             }
 
+            btnMoveUp.imageTintList = ColorStateList.valueOf(theme.primaryColor)
+            btnMoveDown.imageTintList = ColorStateList.valueOf(theme.primaryColor)
+            btnMoveUp.isEnabled = canMoveUp
+            btnMoveUp.alpha = if (canMoveUp) 1f else 0.25f
+            btnMoveDown.isEnabled = canMoveDown
+            btnMoveDown.alpha = if (canMoveDown) 1f else 0.25f
+            btnMoveUp.visibility = if (canMoveUp || canMoveDown) View.VISIBLE else View.GONE
+            btnMoveDown.visibility = if (canMoveUp || canMoveDown) View.VISIBLE else View.GONE
+
             DesignSystem.styleOutlinedButton(btnEdit, theme)
 
             tvAccountNumber.text = if (item.accountNumber.isNotBlank()) {
                 item.accountNumber
             } else {
-                item.label.ifBlank { "Không có số tài khoản" }
+                item.bankName.ifBlank { "Không có số tài khoản" }
             }
 
             val subParts = mutableListOf<String>()
+            if (hasCustomLabel && item.bankName.isNotBlank()) subParts.add(item.bankName)
             if (item.accountName.isNotBlank()) subParts.add(item.accountName)
-            if (item.label.isNotBlank() && item.label != item.accountNumber) subParts.add(item.label)
             if (subParts.isNotEmpty()) {
                 tvAccountSubtitle.visibility = View.VISIBLE
                 tvAccountSubtitle.text = subParts.joinToString(" • ")
@@ -130,6 +162,8 @@ class BankQrAdapter(
 
             card.setOnClickListener { onTapQr(item) }
             btnSetDefault.setOnClickListener { onSetDefault(item) }
+            btnMoveUp.setOnClickListener { onMoveUp(item) }
+            btnMoveDown.setOnClickListener { onMoveDown(item) }
             btnEdit.setOnClickListener { onEdit(item) }
             btnDelete.setOnClickListener { onDelete(item) }
         }

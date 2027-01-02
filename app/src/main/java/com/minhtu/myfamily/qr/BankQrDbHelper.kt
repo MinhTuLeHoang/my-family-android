@@ -60,15 +60,19 @@ class BankQrDbHelper(context: Context) :
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
 
     fun getAll(): List<BankQrItem> {
+        return getAllInternal(readableDatabase)
+    }
+
+    private fun getAllInternal(db: SQLiteDatabase): List<BankQrItem> {
         val list = mutableListOf<BankQrItem>()
-        readableDatabase.query(
+        db.query(
             TABLE_QRS,
             null,
             null,
             null,
             null,
             null,
-            "$COL_IS_DEFAULT DESC, $COL_SORT_ORDER ASC, $COL_CREATED_AT ASC"
+            "$COL_SORT_ORDER ASC, $COL_CREATED_AT ASC"
         ).use { cursor ->
             val idIdx = cursor.getColumnIndexOrThrow(COL_ID)
             val binIdx = cursor.getColumnIndexOrThrow(COL_BANK_BIN)
@@ -112,12 +116,27 @@ class BankQrDbHelper(context: Context) :
         val db = writableDatabase
         db.beginTransaction()
         try {
-            val existingCount = countInternal(db)
-            val shouldBeDefault = item.isDefault || existingCount == 0
+            val allBefore = getAllInternal(db)
+            val existingRow = allBefore.firstOrNull { it.id == item.id }
+            val isFirstEver = allBefore.isEmpty()
+            val hasOtherDefault = allBefore.any { it.id != item.id && it.isDefault }
+
+            // Preserve user's unchecked choice when another default already exists;
+            // only force default if the DB is empty or no default would remain.
+            val shouldBeDefault = when {
+                isFirstEver -> true
+                item.isDefault -> true
+                !hasOtherDefault && existingRow != null -> true
+                !hasOtherDefault -> true
+                else -> false
+            }
+
             if (shouldBeDefault) {
                 val clearValues = ContentValues().apply { put(COL_IS_DEFAULT, 0) }
                 db.update(TABLE_QRS, clearValues, null, null)
             }
+
+            val sortOrder = existingRow?.sortOrder ?: (allBefore.maxOfOrNull { it.sortOrder }?.plus(1) ?: 0)
             val values = ContentValues().apply {
                 put(COL_ID, item.id)
                 put(COL_BANK_BIN, item.bankBin)
@@ -129,10 +148,11 @@ class BankQrDbHelper(context: Context) :
                 put(COL_LABEL, item.label)
                 put(COL_PAYLOAD, item.payload)
                 put(COL_IS_DEFAULT, if (shouldBeDefault) 1 else 0)
-                put(COL_SORT_ORDER, item.sortOrder)
+                put(COL_SORT_ORDER, sortOrder)
                 put(COL_CREATED_AT, item.createdAtMillis)
             }
             db.insertWithOnConflict(TABLE_QRS, null, values, SQLiteDatabase.CONFLICT_REPLACE)
+            ensureSingleDefault(db)
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
@@ -153,26 +173,52 @@ class BankQrDbHelper(context: Context) :
         }
     }
 
+    fun moveItem(id: String, moveUp: Boolean): Boolean {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val items = getAllInternal(db).toMutableList()
+            val index = items.indexOfFirst { it.id == id }
+            if (index < 0) return false
+            val targetIndex = if (moveUp) index - 1 else index + 1
+            if (targetIndex < 0 || targetIndex >= items.size) return false
+
+            val moved = items.removeAt(index)
+            items.add(targetIndex, moved)
+
+            items.forEachIndexed { idx, row ->
+                val values = ContentValues().apply { put(COL_SORT_ORDER, idx) }
+                db.update(TABLE_QRS, values, "$COL_ID = ?", arrayOf(row.id))
+            }
+            db.setTransactionSuccessful()
+            return true
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     fun deleteById(id: String) {
         val db = writableDatabase
         db.beginTransaction()
         try {
             db.delete(TABLE_QRS, "$COL_ID = ?", arrayOf(id))
-            // Ensure at least one QR stays marked as default if any remain
-            val remaining = getAll()
-            if (remaining.isNotEmpty() && remaining.none { it.isDefault }) {
-                val setValues = ContentValues().apply { put(COL_IS_DEFAULT, 1) }
-                db.update(TABLE_QRS, setValues, "$COL_ID = ?", arrayOf(remaining.first().id))
-            }
+            ensureSingleDefault(db)
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
         }
     }
 
-    private fun countInternal(db: SQLiteDatabase): Int {
-        db.rawQuery("SELECT COUNT(*) FROM $TABLE_QRS", null).use { cursor ->
-            return if (cursor.moveToFirst()) cursor.getInt(0) else 0
-        }
+    private fun ensureSingleDefault(db: SQLiteDatabase) {
+        val rows = getAllInternal(db)
+        if (rows.isEmpty()) return
+        val defaults = rows.filter { it.isDefault }
+        if (defaults.size == 1) return
+
+        val keepId = defaults.firstOrNull()?.id ?: rows.first().id
+        val clearValues = ContentValues().apply { put(COL_IS_DEFAULT, 0) }
+        db.update(TABLE_QRS, clearValues, null, null)
+        val setValues = ContentValues().apply { put(COL_IS_DEFAULT, 1) }
+        db.update(TABLE_QRS, setValues, "$COL_ID = ?", arrayOf(keepId))
     }
 }

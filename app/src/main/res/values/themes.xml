@@ -84,4 +84,17 @@
         <item name="android:statusBarColor">#F7F8FA</item>
         <item name="android:navigationBarColor">#F7F8FA</item>
     </style>
+
+    <!-- Transparent floating popup for enlarged QR directly over home screen -->
+    <style name="Theme.MyFamily.QrPopup" parent="Theme.Material3.Light.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.45</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
 </resources>

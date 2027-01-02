@@ -25,8 +25,8 @@
 
         <ImageView
             android:id="@+id/ivQrWidgetEmptyIcon"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
             android:contentDescription="Chưa có mã QR"
             android:src="@drawable/ic_qr_code" />
 
@@ -36,7 +36,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:text="Chưa có mã QR nhận tiền"
-            android:textSize="13sp"
+            android:textSize="13.5sp"
             android:textStyle="bold" />
 
         <TextView
@@ -48,98 +48,181 @@
             android:textSize="11sp" />
     </LinearLayout>
 
-    <!-- Nội dung chính: QR bên trái + thông tin & thanh logo ngân hàng bên phải -->
+    <!-- Nội dung chính: Thông tin & điều khiển bên trái + QR lớn bên phải -->
     <LinearLayout
         android:id="@+id/llQrWidgetContent"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="10dp">
-
-        <ImageView
-            android:id="@+id/ivQrWidgetCode"
-            android:layout_width="112dp"
-            android:layout_height="112dp"
-            android:contentDescription="Mã QR nhận tiền"
-            android:padding="4dp"
-            android:scaleType="fitCenter" />
+        android:paddingStart="14dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="10dp">
 
         <LinearLayout
+            android:id="@+id/llQrInfoColumn"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginStart="10dp"
+            android:layout_marginEnd="10dp"
             android:layout_weight="1"
             android:gravity="center_vertical"
             android:orientation="vertical">
 
-            <!-- Tên ngân hàng & số tài khoản -->
-            <TextView
-                android:id="@+id/tvQrWidgetBankName"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tvQrWidgetAccount"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textSize="11.5sp" />
-
-            <!-- Điều hướng trước / sau -->
+            <!-- Logo + Tiêu đề (ưu tiên nhãn gợi nhớ) + chỉ số 1/4 -->
             <LinearLayout
-                android:id="@+id/llQrNavRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
+                <ImageView
+                    android:id="@+id/ivQrWidgetActiveLogo"
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
+                    android:contentDescription="@null"
+                    android:scaleType="fitCenter" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvQrWidgetBankName"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textSize="15.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvQrWidgetAccount"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textSize="11.5sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Phụ đề cho chế độ 1 ngân hàng (tên chủ TK / gợi ý chạm phóng to) -->
+            <TextView
+                android:id="@+id/tvQrSingleOwner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <FrameLayout
+                android:id="@+id/flQrSingleHint"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/ivQrSingleHintBg"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@null"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/bg_widget_badge" />
+
+                <TextView
+                    android:id="@+id/tvQrSingleHint"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="10dp"
+                    android:paddingTop="4dp"
+                    android:paddingEnd="10dp"
+                    android:paddingBottom="4dp"
+                    android:text="Chạm để phóng to"
+                    android:textSize="10.5sp"
+                    android:textStyle="bold" />
+            </FrameLayout>
+
+            <!-- Thanh điều khiển gọn cho nhiều ngân hàng: < [logo dots] > -->
+            <LinearLayout
+                android:id="@+id/llQrMultiControls"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
                 <ImageButton
                     android:id="@+id/btnQrPrev"
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
                     android:background="@null"
                     android:contentDescription="Mã QR trước"
-                    android:padding="4dp"
+                    android:padding="2dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_chevron_left" />
 
-                <TextView
-                    android:id="@+id/tvQrIndex"
+                <LinearLayout
+                    android:id="@+id/llBankLogoStrip"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:gravity="center"
-                    android:text="1 / 1"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
+                    android:orientation="horizontal" />
 
                 <ImageButton
                     android:id="@+id/btnQrNext"
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
                     android:background="@null"
                     android:contentDescription="Mã QR sau"
-                    android:padding="4dp"
+                    android:padding="2dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_chevron_right" />
             </LinearLayout>
 
-            <!-- Hàng logo ngân hàng nhỏ để bấm nhảy nhanh tới QR đó -->
-            <LinearLayout
-                android:id="@+id/llBankLogoStrip"
+            <TextView
+                android:id="@+id/tvQrIndex"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:gravity="start|center_vertical"
-                android:orientation="horizontal" />
+                android:layout_marginTop="3dp"
+                android:gravity="center"
+                android:text="1 / 4"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
         </LinearLayout>
+
+        <!-- Khung mã QR lớn bên phải (cân đối cho cả 1 lẫn nhiều ngân hàng) -->
+        <FrameLayout
+            android:id="@+id/flQrCodeBox"
+            android:layout_width="124dp"
+            android:layout_height="124dp"
+            android:padding="5dp">
+
+            <ImageView
+                android:id="@+id/ivQrCodeBg"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@null"
+                android:scaleType="fitXY"
+                android:src="@drawable/bg_widget_item" />
+
+            <ImageView
+                android:id="@+id/ivQrWidgetCode"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="Mã QR nhận tiền"
+                android:padding="4dp"
+                android:scaleType="fitCenter" />
+        </FrameLayout>
     </LinearLayout>
 </FrameLayout>

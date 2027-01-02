@@ -14,10 +14,12 @@ import android.graphics.Typeface
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import com.minhtu.myfamily.R
 import com.minhtu.myfamily.qr.BankQrDbHelper
 import com.minhtu.myfamily.qr.BankQrItem
 import com.minhtu.myfamily.qr.BankQrListActivity
+import com.minhtu.myfamily.qr.BankQrPopupActivity
 import com.minhtu.myfamily.qr.BankQrPreferences
 import com.minhtu.myfamily.qr.QrCodeHelper
 import com.minhtu.myfamily.theme.AppTheme
@@ -82,7 +84,7 @@ class BankQrWidgetProvider : AppWidgetProvider() {
         const val ACTION_SELECT_QR = "com.minhtu.myfamily.qr.ACTION_SELECT_QR"
         const val EXTRA_QR_ID = "extra_qr_id"
 
-        private const val MAX_LOGO_BADGES = 6
+        private const val MAX_LOGO_BADGES = 5
 
         fun refreshAll(context: Context) {
             val appContext = context.applicationContext
@@ -93,6 +95,15 @@ class BankQrWidgetProvider : AppWidgetProvider() {
             ids.forEach { id ->
                 updateWidget(appContext, manager, id)
             }
+        }
+
+        /**
+         * Clears per-widget overrides and refreshes all placed widgets so they
+         * immediately jump to the newly chosen default QR.
+         */
+        fun resetToDefaultAndRefreshAll(context: Context) {
+            BankQrPreferences.clearAllWidgets(context.applicationContext)
+            refreshAll(context)
         }
 
         fun updateWidget(
@@ -126,7 +137,8 @@ class BankQrWidgetProvider : AppWidgetProvider() {
             val secondaryText = ContextCompat.getColor(context, R.color.text_secondary)
 
             views.setImageViewResource(R.id.ivQrWidgetBg, R.drawable.bg_widget_rounded)
-            views.setInt(R.id.ivQrWidgetBg, "setColorFilter", theme.canvasColor)
+            views.setInt(R.id.ivQrWidgetBg, "setColorFilter", Color.WHITE)
+            views.setInt(R.id.ivQrWidgetBg, "setImageAlpha", 248)
 
             val items = BankQrDbHelper.getInstance(context).getAll()
             if (items.isEmpty()) {
@@ -155,7 +167,38 @@ class BankQrWidgetProvider : AppWidgetProvider() {
             val currentIdx = resolveCurrentIndex(context, appWidgetId, items)
             val activeItem = items[currentIdx]
 
-            // Render compact high-contrast theme-synced QR bitmap (RGB_565 keeps IPC ~156KB)
+            // Active circular bank logo badge
+            val activeLogoBmp = createBankLogoBitmap(
+                shortCode = activeItem.bankCode.take(4).ifBlank { "QR" },
+                brandColorHex = activeItem.brandColorHex,
+                isSelected = true,
+                theme = theme,
+                drawRing = false
+            )
+            views.setImageViewBitmap(R.id.ivQrWidgetActiveLogo, activeLogoBmp)
+
+            // Label overrides bankName on widget when user provided a custom label
+            val hasCustomLabel = activeItem.label.isNotBlank()
+            val displayTitle = activeItem.label.ifBlank { activeItem.bankName.ifBlank { "Mã QR" } }
+            views.setTextViewText(R.id.tvQrWidgetBankName, displayTitle)
+            views.setTextColor(R.id.tvQrWidgetBankName, primaryText)
+
+            val subtitleParts = mutableListOf<String>()
+            if (hasCustomLabel && activeItem.bankName.isNotBlank()) {
+                subtitleParts.add(activeItem.bankName)
+            }
+            if (activeItem.accountNumber.isNotBlank()) {
+                subtitleParts.add(activeItem.accountNumber)
+            }
+            val accountLine = subtitleParts.joinToString(" • ").ifBlank { activeItem.accountName }
+            views.setTextViewText(R.id.tvQrWidgetAccount, accountLine)
+            views.setTextColor(R.id.tvQrWidgetAccount, secondaryText)
+
+            // QR box background tinted softly with active theme
+            views.setImageViewResource(R.id.ivQrCodeBg, R.drawable.bg_widget_item)
+            views.setInt(R.id.ivQrCodeBg, "setColorFilter", ColorUtils.setAlphaComponent(qrColors.bgColor, 255))
+
+            // Render crisp high-contrast theme-synced QR bitmap (RGB_565 keeps IPC ~156KB)
             runCatching {
                 QrCodeHelper.renderQrBitmap(
                     payload = activeItem.payload,
@@ -171,34 +214,34 @@ class BankQrWidgetProvider : AppWidgetProvider() {
                 views.setImageViewResource(R.id.ivQrWidgetCode, R.drawable.ic_qr_code)
             }
 
-            val openQrIntent = Intent(context, BankQrListActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                putExtra(BankQrListActivity.EXTRA_SHOW_QR_ID, activeItem.id)
+            // Tapping the QR or info opens transparent popup directly over the home screen
+            val popupIntent = Intent(context, BankQrPopupActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                putExtra(BankQrPopupActivity.EXTRA_QR_ID, activeItem.id)
             }
-            val openQrPi = PendingIntent.getActivity(
+            val popupPi = PendingIntent.getActivity(
                 context,
-                ("qr_open_$appWidgetId").hashCode(),
-                openQrIntent,
+                ("qr_popup_$appWidgetId").hashCode(),
+                popupIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            views.setOnClickPendingIntent(R.id.ivQrWidgetCode, openQrPi)
-
-            val bankLabel = activeItem.bankName.ifBlank { activeItem.label.ifBlank { "Mã QR" } }
-            views.setTextViewText(R.id.tvQrWidgetBankName, bankLabel)
-            views.setTextColor(R.id.tvQrWidgetBankName, primaryText)
-
-            val accountLine = activeItem.accountNumber.ifBlank { activeItem.label.ifBlank { activeItem.accountName } }
-            views.setTextViewText(R.id.tvQrWidgetAccount, accountLine)
-            views.setTextColor(R.id.tvQrWidgetAccount, secondaryText)
+            views.setOnClickPendingIntent(R.id.flQrCodeBox, popupPi)
+            views.setOnClickPendingIntent(R.id.tvQrWidgetBankName, popupPi)
+            views.setOnClickPendingIntent(R.id.tvQrWidgetAccount, popupPi)
+            views.setOnClickPendingIntent(R.id.ivQrWidgetActiveLogo, popupPi)
 
             val hasMultiple = items.size > 1
-            views.setViewVisibility(R.id.llQrNavRow, if (hasMultiple) View.VISIBLE else View.GONE)
-            views.setTextViewText(R.id.tvQrIndex, "${currentIdx + 1} / ${items.size}")
-            views.setTextColor(R.id.tvQrIndex, theme.primaryColor)
-            views.setInt(R.id.btnQrPrev, "setColorFilter", theme.primaryColor)
-            views.setInt(R.id.btnQrNext, "setColorFilter", theme.primaryColor)
-
             if (hasMultiple) {
+                views.setViewVisibility(R.id.tvQrSingleOwner, View.GONE)
+                views.setViewVisibility(R.id.flQrSingleHint, View.GONE)
+                views.setViewVisibility(R.id.llQrMultiControls, View.VISIBLE)
+                views.setViewVisibility(R.id.tvQrIndex, View.VISIBLE)
+
+                views.setTextViewText(R.id.tvQrIndex, "${currentIdx + 1} / ${items.size}")
+                views.setTextColor(R.id.tvQrIndex, theme.primaryColor)
+                views.setInt(R.id.btnQrPrev, "setColorFilter", theme.primaryColor)
+                views.setInt(R.id.btnQrNext, "setColorFilter", theme.primaryColor)
+
                 val prevIntent = Intent(context, BankQrWidgetProvider::class.java).apply {
                     action = ACTION_PREV_QR
                     putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
@@ -225,12 +268,9 @@ class BankQrWidgetProvider : AppWidgetProvider() {
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
                 )
-            }
 
-            // Clickable strip of small circular bank logos for instant jump
-            views.removeAllViews(R.id.llBankLogoStrip)
-            if (hasMultiple) {
-                views.setViewVisibility(R.id.llBankLogoStrip, View.VISIBLE)
+                // Clickable compact strip of bank logo dots
+                views.removeAllViews(R.id.llBankLogoStrip)
                 val visibleItems = items.take(MAX_LOGO_BADGES)
                 visibleItems.forEach { item ->
                     val logoView = RemoteViews(context.packageName, R.layout.widget_bank_qr_logo)
@@ -239,7 +279,8 @@ class BankQrWidgetProvider : AppWidgetProvider() {
                         shortCode = item.bankCode.take(4).ifBlank { "QR" },
                         brandColorHex = item.brandColorHex,
                         isSelected = isSelected,
-                        theme = theme
+                        theme = theme,
+                        drawRing = isSelected
                     )
                     logoView.setImageViewBitmap(R.id.ivBankLogoDot, badgeBmp)
 
@@ -260,7 +301,20 @@ class BankQrWidgetProvider : AppWidgetProvider() {
                     views.addView(R.id.llBankLogoStrip, logoView)
                 }
             } else {
-                views.setViewVisibility(R.id.llBankLogoStrip, View.GONE)
+                views.setViewVisibility(R.id.llQrMultiControls, View.GONE)
+                views.setViewVisibility(R.id.tvQrIndex, View.GONE)
+                if (activeItem.accountName.isNotBlank()) {
+                    views.setViewVisibility(R.id.tvQrSingleOwner, View.VISIBLE)
+                    views.setTextViewText(R.id.tvQrSingleOwner, activeItem.accountName)
+                    views.setTextColor(R.id.tvQrSingleOwner, primaryText)
+                } else {
+                    views.setViewVisibility(R.id.tvQrSingleOwner, View.GONE)
+                }
+                views.setViewVisibility(R.id.flQrSingleHint, View.VISIBLE)
+                views.setImageViewResource(R.id.ivQrSingleHintBg, R.drawable.bg_widget_badge)
+                views.setInt(R.id.ivQrSingleHintBg, "setColorFilter", ColorUtils.setAlphaComponent(theme.primarySoftColor, 255))
+                views.setTextColor(R.id.tvQrSingleHint, theme.primaryColor)
+                views.setOnClickPendingIntent(R.id.flQrSingleHint, popupPi)
             }
 
             return views
@@ -270,7 +324,8 @@ class BankQrWidgetProvider : AppWidgetProvider() {
             shortCode: String,
             brandColorHex: String,
             isSelected: Boolean,
-            theme: AppTheme
+            theme: AppTheme,
+            drawRing: Boolean
         ): Bitmap {
             val size = 72
             val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -280,7 +335,7 @@ class BankQrWidgetProvider : AppWidgetProvider() {
             val fillColor = runCatching { Color.parseColor(brandColorHex) }
                 .getOrDefault(theme.primaryColor)
 
-            if (isSelected) {
+            if (drawRing) {
                 val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = theme.primaryColor
                     style = Paint.Style.STROKE
@@ -291,9 +346,9 @@ class BankQrWidgetProvider : AppWidgetProvider() {
 
             val circlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = fillColor
-                alpha = if (isSelected) 255 else 185
+                alpha = if (isSelected) 255 else 175
             }
-            val innerRadius = if (isSelected) cx - 9f else cx - 6f
+            val innerRadius = if (drawRing) cx - 9f else cx - 4f
             canvas.drawCircle(cx, cy, innerRadius, circlePaint)
 
             val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
